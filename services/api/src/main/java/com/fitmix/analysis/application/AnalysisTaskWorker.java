@@ -14,10 +14,13 @@ import com.fitmix.provider.domain.GenerationPurpose;
 import com.fitmix.provider.domain.ReferenceImage;
 import com.fitmix.provider.domain.ReferenceImageRole;
 import com.fitmix.storage.application.ObjectStoragePort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +28,8 @@ import java.util.UUID;
 
 @Service
 public class AnalysisTaskWorker {
+    private static final Logger log = LoggerFactory.getLogger(AnalysisTaskWorker.class);
+
     private static final Map<AnalysisResultType, String> PROMPTS = Map.of(
             AnalysisResultType.GARMENT,
             "Extract only the person's complete clothing as a clean product asset. Remove the person and background. Preserve garment colors, material and details.",
@@ -54,8 +59,10 @@ public class AnalysisTaskWorker {
     public void process(UUID taskId) {
         AnalysisTask task = store.findById(taskId).orElse(null);
         if (task == null || !store.markProcessing(taskId, clock.instant())) {
+            log.debug("Analysis task {} skipped: missing or already processing", taskId);
             return;
         }
+        log.info("Analysis task {} started for user {}", taskId, task.userId());
 
         for (AnalysisResultType type : AnalysisResultType.values()) {
             processResult(task, type);
@@ -69,10 +76,12 @@ public class AnalysisTaskWorker {
                 ? AnalysisTaskStatus.COMPLETED
                 : completed > 0 ? AnalysisTaskStatus.PARTIAL_SUCCESS : AnalysisTaskStatus.FAILED;
         store.updateTaskStatus(taskId, status, clock.instant());
+        log.info("Analysis task {} finished as {} ({}/{} results)", taskId, status, completed, results.size());
     }
 
     private void processResult(AnalysisTask task, AnalysisResultType type) {
         store.markResultProcessing(task.id(), type, clock.instant());
+        long startedAt = System.nanoTime();
         try {
             GeneratedImage image = imageGeneration.generate(command(task, type)).images().getFirst();
             String extension = extensionFor(image.mediaType());
@@ -83,8 +92,12 @@ public class AnalysisTaskWorker {
             byte[] content = image.content();
             objectStorage.put(key, new ByteArrayInputStream(content), content.length, image.mediaType());
             store.markResultCompleted(task.id(), type, key, clock.instant());
+            log.info("Analysis task {} result {} completed in {} ms", task.id(), type, elapsedMillis(startedAt));
         } catch (RuntimeException exception) {
-            store.markResultFailed(task.id(), type, errorCode(exception), clock.instant());
+            String errorCode = errorCode(exception);
+            store.markResultFailed(task.id(), type, errorCode, clock.instant());
+            log.error("Analysis task {} result {} failed with {} after {} ms",
+                    task.id(), type, errorCode, elapsedMillis(startedAt), exception);
         }
     }
 
@@ -122,6 +135,10 @@ public class AnalysisTaskWorker {
             case "image/webp" -> "webp";
             default -> "png";
         };
+    }
+
+    private long elapsedMillis(long startedAtNanos) {
+        return Duration.ofNanos(System.nanoTime() - startedAtNanos).toMillis();
     }
 
     private String errorCode(RuntimeException exception) {

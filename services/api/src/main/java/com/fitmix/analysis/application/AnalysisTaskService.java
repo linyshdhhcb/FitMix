@@ -7,6 +7,8 @@ import com.fitmix.analysis.domain.AnalysisTask;
 import com.fitmix.analysis.domain.AnalysisTaskStatus;
 import com.fitmix.storage.application.ObjectStoragePort;
 import com.fitmix.storage.config.StorageProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,8 @@ import java.util.UUID;
 
 @Service
 public class AnalysisTaskService {
+    private static final Logger log = LoggerFactory.getLogger(AnalysisTaskService.class);
+
     private static final Map<String, String> EXTENSIONS = Map.of(
             "image/jpeg", "jpg",
             "image/png", "png",
@@ -75,6 +79,7 @@ public class AnalysisTaskService {
         try {
             store.create(task, results);
             eventPublisher.publishEvent(new AnalysisTaskCreatedEvent(taskId));
+            log.info("Analysis task {} created for user {} ({} bytes, {})", taskId, userId, size, mediaType);
             return task;
         } catch (RuntimeException exception) {
             try {
@@ -82,6 +87,7 @@ public class AnalysisTaskService {
             } catch (RuntimeException cleanupFailure) {
                 exception.addSuppressed(cleanupFailure);
             }
+            log.error("Failed to create analysis task {} for user {}; source object removed", taskId, userId, exception);
             throw exception;
         }
     }
