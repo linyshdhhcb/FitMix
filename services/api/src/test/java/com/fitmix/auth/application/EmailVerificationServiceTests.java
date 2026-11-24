@@ -30,7 +30,14 @@ class EmailVerificationServiceTests {
             5,
             5,
             "test-pepper",
-            "no-reply@fitmix.test"
+            "no-reply@fitmix.test",
+            Duration.ofMinutes(15),
+            Duration.ofDays(30),
+            "fitmix-test",
+            "test-only-jwt-secret-with-at-least-32-bytes",
+            "refresh-token-pepper",
+            "fitmix_refresh_token",
+            false
     );
     private final VerificationCodeHasher hasher = new VerificationCodeHasher(properties);
     private final InMemoryChallengeStore challengeStore = new InMemoryChallengeStore();
@@ -96,6 +103,11 @@ class EmailVerificationServiceTests {
         public UserAccount findOrCreateByEmail(String email, Instant now) {
             calls++;
             return new UserAccount(UUID.randomUUID(), email, UserStatus.ACTIVE, now, now);
+        }
+
+        @Override
+        public Optional<UserAccount> findById(UUID id) {
+            return Optional.empty();
         }
     }
 

@@ -6,6 +6,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import com.fitmix.user.application.UserAccountStore;
+import com.fitmix.auth.application.RefreshTokenService;
+import com.fitmix.auth.domain.AuthClientType;
+import com.fitmix.auth.application.EmailChallengeStore;
+import com.fitmix.auth.application.AccessTokenService;
+import com.fitmix.auth.domain.ChallengeStatus;
+import com.fitmix.auth.domain.EmailLoginChallenge;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,6 +26,18 @@ class FitMixApiApplicationTests {
     @Autowired
     private UserAccountStore userAccountStore;
 
+    @Autowired
+    private RefreshTokenService refreshTokenService;
+
+    @Autowired
+    private EmailChallengeStore emailChallengeStore;
+
+    @Autowired
+    private AccessTokenService accessTokenService;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
+
     @Test
     void contextLoads() {
         Integer tableCount = jdbcTemplate.queryForObject(
@@ -31,6 +50,11 @@ class FitMixApiApplicationTests {
                 Integer.class
         );
         assertThat(userTableCount).isEqualTo(1);
+        Integer sessionTableCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'auth_session'",
+                Integer.class
+        );
+        assertThat(sessionTableCount).isEqualTo(1);
     }
 
     @Test
@@ -39,5 +63,41 @@ class FitMixApiApplicationTests {
         var existing = userAccountStore.findOrCreateByEmail("integration@fitmix.test", java.time.Instant.now());
 
         assertThat(existing.id()).isEqualTo(created.id());
+    }
+
+    @Test
+    void refreshTokenCanBeRotatedThroughMyBatisStore() {
+        var user = userAccountStore.findOrCreateByEmail("session@fitmix.test", java.time.Instant.now());
+        var issued = refreshTokenService.create(user.id(), AuthClientType.NATIVE, "Integration test");
+        var rotated = refreshTokenService.rotate(issued.value());
+
+        assertThat(rotated.sessionId()).isEqualTo(issued.sessionId());
+        assertThat(rotated.value()).isNotEqualTo(issued.value());
+    }
+
+    @Test
+    void emailChallengeCanBeStoredThroughMyBatisPlus() {
+        var now = java.time.Instant.now();
+        var challenge = new EmailLoginChallenge(
+                java.util.UUID.randomUUID(), "persistence@fitmix.test", "0".repeat(64),
+                ChallengeStatus.PENDING, now.plusSeconds(600), 0, now, null
+        );
+
+        emailChallengeStore.save(challenge);
+
+        assertThat(emailChallengeStore.findLatestActive(challenge.normalizedEmail()))
+                .map(EmailLoginChallenge::id)
+                .contains(challenge.id());
+    }
+
+    @Test
+    void issuedAccessTokenCanBeDecoded() {
+        var user = userAccountStore.findOrCreateByEmail("jwt@fitmix.test", java.time.Instant.now());
+        var accessToken = accessTokenService.issue(user);
+
+        var jwt = jwtDecoder.decode(accessToken.value());
+
+        assertThat(jwt.getSubject()).isEqualTo(user.id().toString());
+        assertThat(jwt.getClaimAsString("email")).isEqualTo(user.email());
     }
 }

@@ -29,7 +29,14 @@ class EmailLoginServiceTests {
             5,
             5,
             "test-pepper",
-            "no-reply@fitmix.test"
+            "no-reply@fitmix.test",
+            Duration.ofMinutes(15),
+            Duration.ofDays(30),
+            "fitmix-test",
+            "test-only-jwt-secret-with-at-least-32-bytes",
+            "refresh-token-pepper",
+            "fitmix_refresh_token",
+            false
     );
     private final EmailLoginService service = new EmailLoginService(
             store,

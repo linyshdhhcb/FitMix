@@ -11,6 +11,13 @@ public record AuthProperties(
         int hourlyLimit,
         int maxVerificationAttempts,
         String codePepper,
-        String mailFrom
+        String mailFrom,
+        Duration accessTokenTtl,
+        Duration refreshTokenTtl,
+        String jwtIssuer,
+        String jwtSecret,
+        String refreshTokenPepper,
+        String refreshCookieName,
+        boolean secureCookies
 ) {
 }

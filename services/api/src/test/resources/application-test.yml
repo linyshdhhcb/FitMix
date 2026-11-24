@@ -12,3 +12,6 @@ spring:
 fitmix:
   auth:
     code-pepper: test-only-code-pepper
+    jwt-secret: test-only-jwt-secret-with-at-least-32-bytes
+    refresh-token-pepper: test-only-refresh-token-pepper
+    secure-cookies: false

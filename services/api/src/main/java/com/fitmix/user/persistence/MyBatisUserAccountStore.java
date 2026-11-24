@@ -6,6 +6,7 @@ import com.fitmix.user.domain.UserStatus;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -23,6 +24,15 @@ public class MyBatisUserAccountStore implements UserAccountStore {
         if (entity == null) {
             throw new IllegalStateException("Unable to load user after creation");
         }
+        return toDomain(entity);
+    }
+
+    @Override
+    public Optional<UserAccount> findById(UUID id) {
+        return Optional.ofNullable(mapper.findById(id)).map(this::toDomain);
+    }
+
+    private UserAccount toDomain(UserAccountEntity entity) {
         return new UserAccount(
                 entity.getId(),
                 entity.getEmail(),

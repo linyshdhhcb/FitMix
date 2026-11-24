@@ -33,4 +33,11 @@ public interface UserAccountMapper extends BaseMapper<UserAccountEntity> {
             WHERE email = #{email}
             """)
     UserAccountEntity findByEmail(@Param("email") String email);
+
+    @Select("""
+            SELECT id, email, status, created_at, updated_at
+            FROM app_user
+            WHERE id = #{id}
+            """)
+    UserAccountEntity findById(@Param("id") UUID id);
 }
