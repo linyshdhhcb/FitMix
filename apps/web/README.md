@@ -18,4 +18,4 @@ npm run dev
 - 衣橱上传与列表：`/api/v1/wardrobe/items`
 - 图片解析创建、轮询与结果图：`/api/v1/analysis-tasks`
 
-图片解析使用异步任务轮询，完成后在右侧检查器展示服装、背景和姿势结果。Refresh Token 优先使用后端 Web Cookie，同时兼容响应体中的 token 以便本地开发代理使用。
+图片解析使用异步任务轮询，完成后在右侧检查器展示服装、背景和姿势结果。Web 端只持久化短时 Access Token，Refresh Token 由后端通过 `HttpOnly` Cookie 管理。

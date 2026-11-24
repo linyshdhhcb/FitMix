@@ -10,7 +10,8 @@ export function readSession() {
 }
 
 export function saveSession(session) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  const { refreshToken: _refreshToken, ...browserSession } = session || {}
+  localStorage.setItem(SESSION_KEY, JSON.stringify(browserSession))
 }
 
 export function clearSession() {
@@ -33,7 +34,7 @@ async function refreshSession(session) {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken: session?.refreshToken }),
+    body: JSON.stringify({}),
   })
   if (!response.ok) throw new Error('登录已过期，请重新登录')
   const data = await parseResponse(response)
