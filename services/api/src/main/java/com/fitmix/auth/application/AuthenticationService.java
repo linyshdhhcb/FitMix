@@ -4,10 +4,14 @@ import com.fitmix.auth.domain.AuthClientType;
 import com.fitmix.user.application.UserAccountStore;
 import com.fitmix.user.domain.UserAccount;
 import com.fitmix.user.domain.UserStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AuthenticationService {
+    private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
+
     private final EmailVerificationService verificationService;
     private final UserAccountStore userAccountStore;
     private final AccessTokenService accessTokenService;
@@ -32,6 +36,7 @@ public class AuthenticationService {
             String deviceName
     ) {
         UserAccount user = verificationService.verify(email, code);
+        log.info("Login succeeded for user {} ({})", user.id(), clientType);
         return issue(user, refreshTokenService.create(user.id(), clientType, deviceName));
     }
 
@@ -40,11 +45,13 @@ public class AuthenticationService {
         UserAccount user = userAccountStore.findById(rotated.userId())
                 .filter(account -> account.status() == UserStatus.ACTIVE)
                 .orElseThrow(InvalidRefreshTokenException::new);
+        log.debug("Access token refreshed for user {} ({})", user.id(), rotated.clientType());
         return issue(user, rotated);
     }
 
     public void logout(String refreshToken) {
         refreshTokenService.revoke(refreshToken);
+        log.info("Logout completed");
     }
 
     private AuthenticationResult issue(UserAccount user, IssuedRefreshToken refreshToken) {

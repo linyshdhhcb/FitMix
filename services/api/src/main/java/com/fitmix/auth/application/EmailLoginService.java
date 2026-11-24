@@ -3,6 +3,9 @@ package com.fitmix.auth.application;
 import com.fitmix.auth.config.AuthProperties;
 import com.fitmix.auth.domain.ChallengeStatus;
 import com.fitmix.auth.domain.EmailLoginChallenge;
+import com.fitmix.common.logging.LogMasking;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -13,6 +16,8 @@ import java.util.UUID;
 
 @Service
 public class EmailLoginService {
+    private static final Logger log = LoggerFactory.getLogger(EmailLoginService.class);
+
     private final EmailChallengeStore store;
     private final EmailCodeSender sender;
     private final VerificationCodeGenerator codeGenerator;
@@ -60,8 +65,12 @@ public class EmailLoginService {
             store.updateStatus(id, ChallengeStatus.SENT);
         } catch (RuntimeException exception) {
             store.updateStatus(id, ChallengeStatus.DELIVERY_FAILED);
+            log.warn("Verification code delivery failed for {} (challenge {}): {}",
+                    LogMasking.email(normalizedEmail), id, exception.getClass().getSimpleName());
             throw new EmailDeliveryException(exception);
         }
+        log.info("Verification code sent to {} (challenge {}, ttl {})",
+                LogMasking.email(normalizedEmail), id, properties.codeTtl());
         return properties.codeTtl();
     }
 
@@ -69,12 +78,16 @@ public class EmailLoginService {
         store.findLatestActive(normalizedEmail).ifPresent(latest -> {
             Instant allowedAt = latest.sentAt().plus(properties.resendCooldown());
             if (allowedAt.isAfter(now)) {
-                throw new AuthRateLimitException(Duration.between(now, allowedAt));
+                Duration retryAfter = Duration.between(now, allowedAt);
+                log.warn("Verification code resend blocked for {} (retry after {}s)",
+                        LogMasking.email(normalizedEmail), retryAfter.toSeconds());
+                throw new AuthRateLimitException(retryAfter);
             }
         });
 
         Instant hourStart = now.minus(Duration.ofHours(1));
         if (store.countActiveSince(normalizedEmail, hourStart) >= properties.hourlyLimit()) {
+            log.warn("Verification code hourly limit reached for {}", LogMasking.email(normalizedEmail));
             throw new AuthRateLimitException(Duration.ofHours(1));
         }
     }

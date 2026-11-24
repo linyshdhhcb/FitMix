@@ -3,6 +3,8 @@ package com.fitmix.auth.application;
 import com.fitmix.auth.config.AuthProperties;
 import com.fitmix.auth.domain.AuthClientType;
 import com.fitmix.auth.domain.AuthSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
+    private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final int SECRET_BYTES = 32;
 
@@ -69,9 +72,11 @@ public class RefreshTokenService {
         if (session.previousRefreshTokenDigest() != null
                 && constantTimeEquals(session.previousRefreshTokenDigest(), presentedDigest)) {
             store.revoke(session.id(), now);
+            log.warn("Refresh token reuse detected for session {}; session revoked", session.id());
             throw new InvalidRefreshTokenException();
         }
         if (!constantTimeEquals(session.refreshTokenDigest(), presentedDigest)) {
+            log.debug("Refresh token rejected for session {}", session.id());
             throw new InvalidRefreshTokenException();
         }
 
@@ -99,6 +104,7 @@ public class RefreshTokenService {
             throw new InvalidRefreshTokenException();
         }
         store.revoke(parsed.sessionId(), clock.instant());
+        log.debug("Refresh session {} revoked", parsed.sessionId());
     }
 
     private String newSecret() {
