@@ -171,7 +171,7 @@ PENDING → PROCESSING → COMPLETED
 
 服务端记录每个子任务的状态、尝试次数和稳定错误码；单项失败不会覆盖已经成功的结果。单项重试接口与 SSE 推送属于后续功能。
 
-已实现的衣橱与图片解析接口：
+已实现的素材、解析与作品接口：
 
 ```text
 POST /api/v1/wardrobe/items                              # 上传服装原图
@@ -180,6 +180,9 @@ GET  /api/v1/wardrobe/items/{itemId}/original            # 下载服装原图
 POST /api/v1/analysis-tasks                              # 上传人物图并创建异步任务
 GET  /api/v1/analysis-tasks/{taskId}                     # 查询任务和三个子结果
 GET  /api/v1/analysis-tasks/{taskId}/results/{type}/image # 下载生成结果
+POST /api/v1/works                                         # 上传四类参考图并生成一套造型
+GET  /api/v1/works                                         # 查询当前用户的作品
+GET  /api/v1/works/{workId}/image                          # 下载作品图片
 ```
 
 上述接口均按 JWT 中的用户 ID 隔离数据。上传支持 JPEG、PNG 和 WebP，默认限制 10 MB。
@@ -235,12 +238,13 @@ services/api/src/main/java/com/fitmix/
 ├─ user/              # 用户与账号
 ├─ wardrobe/          # 个人衣橱与拍照存衣
 ├─ analysis/          # 图片解析任务
+├─ generation/        # 造型生成与作品管理
 ├─ provider/          # 图片模型统一协议、OpenAI 适配与路由
 ├─ storage/           # 本地及 S3/OSS/COS 兼容对象存储
 └─ common/            # 公共异常、配置和工具
 ```
 
-穿搭生成、作品管理、微信身份绑定和模型调用记录仍在规划中，新增时继续按业务模块建立独立包。
+作品删除、收藏、重新生成、微信身份绑定和模型调用记录仍在规划中，新增时继续按业务模块建立独立包。
 
 ## 多模型厂商设计
 
