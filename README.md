@@ -168,7 +168,7 @@ cd services/api
 mvn test
 ```
 
-本地启动前至少需要 PostgreSQL、SMTP 服务，并配置 `AUTH_CODE_PEPPER`。数据库连接、SMTP 和发件人信息通过 `DATABASE_*`、`MAIL_*` 环境变量覆盖 `application.yml` 中的本地默认值，敏感信息不得提交到仓库。
+本地启动前至少需要 PostgreSQL，并配置 `AUTH_CODE_PEPPER`。邮件默认使用 QQ 邮箱的 `smtp.qq.com:465` SSL SMTP；通过 `MAIL_USERNAME`、`MAIL_FROM` 配置邮箱，通过 `MAIL_PASSWORD` 配置 QQ 邮箱授权码（不是 QQ 密码）。数据库连接和邮件配置可参考 `.env.example`，真实授权码和其他敏感信息不得提交到仓库。
 
 ## 服务端模块
 
