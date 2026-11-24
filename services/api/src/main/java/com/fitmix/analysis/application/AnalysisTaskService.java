@@ -1,0 +1,146 @@
+package com.fitmix.analysis.application;
+
+import com.fitmix.analysis.domain.AnalysisResult;
+import com.fitmix.analysis.domain.AnalysisResultStatus;
+import com.fitmix.analysis.domain.AnalysisResultType;
+import com.fitmix.analysis.domain.AnalysisTask;
+import com.fitmix.analysis.domain.AnalysisTaskStatus;
+import com.fitmix.storage.application.ObjectStoragePort;
+import com.fitmix.storage.config.StorageProperties;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class AnalysisTaskService {
+    private static final Map<String, String> EXTENSIONS = Map.of(
+            "image/jpeg", "jpg",
+            "image/png", "png",
+            "image/webp", "webp"
+    );
+
+    private final AnalysisTaskStore store;
+    private final ObjectStoragePort objectStorage;
+    private final StorageProperties storageProperties;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
+
+    public AnalysisTaskService(
+            AnalysisTaskStore store,
+            ObjectStoragePort objectStorage,
+            StorageProperties storageProperties,
+            ApplicationEventPublisher eventPublisher,
+            Clock clock
+    ) {
+        this.store = store;
+        this.objectStorage = objectStorage;
+        this.storageProperties = storageProperties;
+        this.eventPublisher = eventPublisher;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public AnalysisTask create(
+            UUID userId,
+            String originalFilename,
+            String mediaType,
+            long size,
+            InputStream content
+    ) {
+        validate(mediaType, size);
+        UUID taskId = UUID.randomUUID();
+        String sourceKey = "users/%s/analysis/%s/source.%s"
+                .formatted(userId, taskId, EXTENSIONS.get(mediaType));
+        objectStorage.put(sourceKey, content, size, mediaType);
+
+        Instant now = clock.instant();
+        AnalysisTask task = new AnalysisTask(
+                taskId, userId, sourceKey, normalizeFilename(originalFilename), mediaType, size,
+                AnalysisTaskStatus.PENDING, now, now
+        );
+        List<AnalysisResult> results = Arrays.stream(AnalysisResultType.values())
+                .map(type -> new AnalysisResult(
+                        UUID.randomUUID(), taskId, type, AnalysisResultStatus.PENDING,
+                        null, null, 0, now, now
+                ))
+                .toList();
+        try {
+            store.create(task, results);
+            eventPublisher.publishEvent(new AnalysisTaskCreatedEvent(taskId));
+            return task;
+        } catch (RuntimeException exception) {
+            try {
+                objectStorage.delete(sourceKey);
+            } catch (RuntimeException cleanupFailure) {
+                exception.addSuppressed(cleanupFailure);
+            }
+            throw exception;
+        }
+    }
+
+    public AnalysisTask get(UUID userId, UUID taskId) {
+        return store.findByIdAndUserId(taskId, userId)
+                .orElseThrow(AnalysisTaskNotFoundException::new);
+    }
+
+    public List<AnalysisResult> results(UUID userId, UUID taskId) {
+        get(userId, taskId);
+        return store.findResults(taskId);
+    }
+
+    public AnalysisImage resultImage(UUID userId, UUID taskId, AnalysisResultType type) {
+        AnalysisTask task = get(userId, taskId);
+        AnalysisResult result = store.findResults(taskId).stream()
+                .filter(candidate -> candidate.type() == type)
+                .filter(candidate -> candidate.status() == AnalysisResultStatus.COMPLETED)
+                .findFirst()
+                .orElseThrow(AnalysisTaskNotFoundException::new);
+        return new AnalysisImage(
+                objectStorage.get(result.objectKey()),
+                mediaTypeFromKey(result.objectKey()),
+                type.name().toLowerCase() + extensionFromKey(result.objectKey())
+        );
+    }
+
+    private void validate(String mediaType, long size) {
+        if (!EXTENSIONS.containsKey(mediaType)) {
+            throw new InvalidAnalysisImageException("只支持 JPEG、PNG 或 WebP 图片");
+        }
+        if (size <= 0 || size > storageProperties.maxUploadBytes()) {
+            throw new InvalidAnalysisImageException("图片为空或超过上传大小限制");
+        }
+    }
+
+    private String normalizeFilename(String filename) {
+        if (filename == null || filename.isBlank()) {
+            return "analysis-source";
+        }
+        String normalized = filename.replace('\\', '/');
+        normalized = normalized.substring(normalized.lastIndexOf('/') + 1).trim();
+        if (normalized.isBlank()) {
+            return "analysis-source";
+        }
+        return normalized.length() <= 255 ? normalized : normalized.substring(normalized.length() - 255);
+    }
+
+    private String mediaTypeFromKey(String key) {
+        return switch (extensionFromKey(key)) {
+            case ".jpg", ".jpeg" -> "image/jpeg";
+            case ".webp" -> "image/webp";
+            default -> "image/png";
+        };
+    }
+
+    private String extensionFromKey(String key) {
+        int index = key.lastIndexOf('.');
+        return index < 0 ? ".png" : key.substring(index).toLowerCase();
+    }
+}

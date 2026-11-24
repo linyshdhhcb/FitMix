@@ -1,0 +1,135 @@
+package com.fitmix.analysis.application;
+
+import com.fitmix.analysis.domain.AnalysisResult;
+import com.fitmix.analysis.domain.AnalysisResultStatus;
+import com.fitmix.analysis.domain.AnalysisResultType;
+import com.fitmix.analysis.domain.AnalysisTask;
+import com.fitmix.analysis.domain.AnalysisTaskStatus;
+import com.fitmix.provider.application.ImageGenerationPort;
+import com.fitmix.provider.domain.GeneratedImage;
+import com.fitmix.provider.domain.GenerationBackground;
+import com.fitmix.provider.domain.GenerationCommand;
+import com.fitmix.provider.domain.GenerationOperation;
+import com.fitmix.provider.domain.GenerationPurpose;
+import com.fitmix.provider.domain.ReferenceImage;
+import com.fitmix.provider.domain.ReferenceImageRole;
+import com.fitmix.storage.application.ObjectStoragePort;
+import org.springframework.stereotype.Service;
+
+import java.io.ByteArrayInputStream;
+import java.time.Clock;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class AnalysisTaskWorker {
+    private static final Map<AnalysisResultType, String> PROMPTS = Map.of(
+            AnalysisResultType.GARMENT,
+            "Extract only the person's complete clothing as a clean product asset. Remove the person and background. Preserve garment colors, material and details.",
+            AnalysisResultType.BACKGROUND,
+            "Reconstruct only the background behind the person. Remove the person and clothing, filling occluded regions naturally. Do not add text.",
+            AnalysisResultType.POSE,
+            "Create a clean visual pose reference from the person. Preserve body posture and framing while removing identity-specific facial details and clothing details."
+    );
+
+    private final AnalysisTaskStore store;
+    private final ImageGenerationPort imageGeneration;
+    private final ObjectStoragePort objectStorage;
+    private final Clock clock;
+
+    public AnalysisTaskWorker(
+            AnalysisTaskStore store,
+            ImageGenerationPort imageGeneration,
+            ObjectStoragePort objectStorage,
+            Clock clock
+    ) {
+        this.store = store;
+        this.imageGeneration = imageGeneration;
+        this.objectStorage = objectStorage;
+        this.clock = clock;
+    }
+
+    public void process(UUID taskId) {
+        AnalysisTask task = store.findById(taskId).orElse(null);
+        if (task == null || !store.markProcessing(taskId, clock.instant())) {
+            return;
+        }
+
+        for (AnalysisResultType type : AnalysisResultType.values()) {
+            processResult(task, type);
+        }
+
+        List<AnalysisResult> results = store.findResults(taskId);
+        long completed = results.stream()
+                .filter(result -> result.status() == AnalysisResultStatus.COMPLETED)
+                .count();
+        AnalysisTaskStatus status = completed == results.size()
+                ? AnalysisTaskStatus.COMPLETED
+                : completed > 0 ? AnalysisTaskStatus.PARTIAL_SUCCESS : AnalysisTaskStatus.FAILED;
+        store.updateTaskStatus(taskId, status, clock.instant());
+    }
+
+    private void processResult(AnalysisTask task, AnalysisResultType type) {
+        store.markResultProcessing(task.id(), type, clock.instant());
+        try {
+            GeneratedImage image = imageGeneration.generate(command(task, type)).images().getFirst();
+            String extension = extensionFor(image.mediaType());
+            String key = "users/%s/analysis/%s/%s/%s.%s".formatted(
+                    task.userId(), task.id(), type.name().toLowerCase(Locale.ROOT),
+                    UUID.randomUUID(), extension
+            );
+            byte[] content = image.content();
+            objectStorage.put(key, new ByteArrayInputStream(content), content.length, image.mediaType());
+            store.markResultCompleted(task.id(), type, key, clock.instant());
+        } catch (RuntimeException exception) {
+            store.markResultFailed(task.id(), type, errorCode(exception), clock.instant());
+        }
+    }
+
+    private GenerationCommand command(AnalysisTask task, AnalysisResultType type) {
+        return new GenerationCommand(
+                purpose(type),
+                GenerationOperation.EDIT,
+                PROMPTS.get(type),
+                List.of(new ReferenceImage(
+                        task.sourceObjectKey(), task.mediaType(), ReferenceImageRole.SOURCE
+                )),
+                1,
+                "1024x1024",
+                "high",
+                type == AnalysisResultType.GARMENT
+                        ? GenerationBackground.TRANSPARENT
+                        : GenerationBackground.OPAQUE,
+                null,
+                null,
+                task.id() + ":" + type.name().toLowerCase(Locale.ROOT)
+        );
+    }
+
+    private GenerationPurpose purpose(AnalysisResultType type) {
+        return switch (type) {
+            case GARMENT -> GenerationPurpose.ANALYSIS_GARMENT;
+            case BACKGROUND -> GenerationPurpose.ANALYSIS_BACKGROUND;
+            case POSE -> GenerationPurpose.ANALYSIS_POSE;
+        };
+    }
+
+    private String extensionFor(String mediaType) {
+        return switch (mediaType.toLowerCase(Locale.ROOT)) {
+            case "image/jpeg" -> "jpg";
+            case "image/webp" -> "webp";
+            default -> "png";
+        };
+    }
+
+    private String errorCode(RuntimeException exception) {
+        String simpleName = exception.getClass().getSimpleName();
+        if (simpleName == null || simpleName.isBlank()) {
+            return "PROVIDER_ERROR";
+        }
+        String code = simpleName.replaceAll("([a-z])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
+        return code.length() <= 64 ? code : "PROVIDER_ERROR";
+    }
+}

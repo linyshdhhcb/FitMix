@@ -1,5 +1,7 @@
 package com.fitmix.common.api;
 
+import com.fitmix.analysis.application.AnalysisTaskNotFoundException;
+import com.fitmix.analysis.application.InvalidAnalysisImageException;
 import com.fitmix.auth.application.AuthRateLimitException;
 import com.fitmix.auth.application.EmailDeliveryException;
 import com.fitmix.auth.application.InvalidVerificationCodeException;
@@ -63,6 +65,18 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> handleWardrobeItemNotFound() {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(error("WARDROBE_ITEM_NOT_FOUND", "衣橱素材不存在"));
+    }
+
+    @ExceptionHandler(InvalidAnalysisImageException.class)
+    ResponseEntity<ApiError> handleInvalidAnalysisImage() {
+        return ResponseEntity.badRequest()
+                .body(error("ANALYSIS_IMAGE_INVALID", "图片格式不支持、为空或超过大小限制"));
+    }
+
+    @ExceptionHandler(AnalysisTaskNotFoundException.class)
+    ResponseEntity<ApiError> handleAnalysisTaskNotFound() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(error("ANALYSIS_TASK_NOT_FOUND", "图片解析任务或结果不存在"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
