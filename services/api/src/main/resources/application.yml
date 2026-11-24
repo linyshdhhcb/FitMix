@@ -57,3 +57,6 @@ fitmix:
     refresh-token-pepper: ${AUTH_REFRESH_TOKEN_PEPPER}
     refresh-cookie-name: fitmix_refresh_token
     secure-cookies: ${AUTH_SECURE_COOKIES:true}
+  provider:
+    default-provider: ${IMAGE_DEFAULT_PROVIDER:openai}
+    default-model: ${IMAGE_DEFAULT_MODEL:gpt-image-2}
