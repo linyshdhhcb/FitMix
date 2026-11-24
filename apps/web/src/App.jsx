@@ -12,6 +12,7 @@ import {
   uploadWardrobe,
   verifyCode,
 } from './api'
+import { materialSources } from './materialSources'
 
 const resultLabels = { GARMENT: '服装', BACKGROUND: '背景', POSE: '姿势' }
 
@@ -104,6 +105,7 @@ function Studio({ session, onLogout }) {
   const [loadingWardrobe, setLoadingWardrobe] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [sourcesOpen, setSourcesOpen] = useState(false)
   const inputRef = useRef(null)
   const wardrobeInputRef = useRef(null)
 
@@ -176,7 +178,7 @@ function Studio({ session, onLogout }) {
       <aside className="rail" aria-label="主导航">
         <button className={activeView === 'analysis' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('analysis')} aria-label="图片解析"><Icon name="spark" /><small>解析</small></button>
         <button className={activeView === 'wardrobe' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('wardrobe')} aria-label="衣橱"><Icon name="hanger" /><small>衣橱</small></button>
-        <div className="rail-spacer" /><button className="rail-button" onClick={() => setNotice('设置中心即将开放')} aria-label="设置"><Icon name="settings" /><small>设置</small></button>
+        <div className="rail-spacer" /><button className={sourcesOpen ? 'rail-button active' : 'rail-button'} onClick={() => setSourcesOpen(true)} aria-label="默认素材来源"><Icon name="settings" /><small>来源</small></button>
       </aside>
       {activeView === 'analysis' ? <>
         <main className="darkroom-main">
@@ -190,7 +192,19 @@ function Studio({ session, onLogout }) {
         <Inspector task={task} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} />
       </> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
     </div>
+    {sourcesOpen && <SourcePanel onClose={() => setSourcesOpen(false)} />}
     {notice && <button className="toast" onClick={() => setNotice('')}><span className="toast-dot" />{notice}<Icon name="close" size={15} /></button>}
+  </div>
+}
+
+function SourcePanel({ onClose }) {
+  return <div className="source-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="source-panel" role="dialog" aria-modal="true" aria-labelledby="source-title">
+      <div className="source-panel-head"><div><p className="eyebrow">REFERENCE LIBRARIES / 04</p><h2 id="source-title">默认素材来源</h2></div><button className="icon-button" onClick={onClose} aria-label="关闭"><Icon name="close" /></button></div>
+      <p className="source-panel-intro">FitMix 只提供图库入口，不在仓库内打包图库图片，也不会批量或自动下载受限素材。打开图库后，请按来源方条款逐项选择和使用。</p>
+      <div className="source-cards">{materialSources.map((source, index) => <article className="source-card" key={source.code}><div className="source-card-index">0{index + 1}</div><div className="source-card-copy"><div className="source-card-title"><span>{source.slot}</span><strong>{source.code}</strong></div><p>{source.description}</p><small>{source.terms}</small><a href={source.url} target="_blank" rel="noreferrer">打开图库 <Icon name="arrow" size={14} /></a></div></article>)}</div>
+      <p className="source-panel-foot">素材来源与使用责任以图库页面当前条款为准。FitMix 不声明拥有这些图库内容。</p>
+    </section>
   </div>
 }
 
