@@ -64,6 +64,14 @@ fitmix:
   provider:
     default-provider: ${IMAGE_DEFAULT_PROVIDER:openai}
     default-model: ${IMAGE_DEFAULT_MODEL:gpt-image-2}
+    openai:
+      enabled: ${OPENAI_ENABLED:false}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      api-key: ${OPENAI_API_KEY:}
+      organization: ${OPENAI_ORGANIZATION:}
+      project: ${OPENAI_PROJECT:}
+      connect-timeout: ${OPENAI_CONNECT_TIMEOUT:10s}
+      read-timeout: ${OPENAI_READ_TIMEOUT:180s}
   storage:
     type: ${STORAGE_TYPE:local}
     local-root: ${STORAGE_LOCAL_ROOT:uploads}
