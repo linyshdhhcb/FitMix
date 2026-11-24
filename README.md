@@ -95,13 +95,15 @@ FitMix 使用**邮箱验证码免密码登录**，不要求用户创建或记忆
 相关服务端接口：
 
 ```text
-POST /auth/email/code       # 发送登录验证码
-POST /auth/email/verify     # 验证并登录
-POST /auth/token/refresh    # 刷新登录状态
-POST /auth/logout           # 撤销当前会话
-GET  /auth/sessions         # 查询已登录设备
-DELETE /auth/sessions/{id}  # 退出指定设备
+POST /api/v1/auth/email/code       # 发送登录验证码
+POST /api/v1/auth/email/verify     # 验证并登录
+POST /api/v1/auth/token/refresh    # 刷新登录状态
+POST /api/v1/auth/logout           # 撤销当前会话
+GET  /api/v1/auth/sessions         # 查询已登录设备
+DELETE /api/v1/auth/sessions/{id}  # 退出指定设备
 ```
+
+当前后端已实现验证码生成、摘要存储、SMTP 发送、发送频率限制和统一错误响应。验证码校验、Token 签发与会话管理按上述顺序继续开发；未标记完成前，客户端不要依赖对应接口。
 
 ## 核心流程
 
@@ -139,7 +141,7 @@ DELETE /auth/sessions/{id}  # 退出指定设备
 图片模型响应时间较长，上传接口不等待最终结果：
 
 ```text
-POST /analysis-tasks
+POST /api/v1/analysis-tasks
     │
     ├──► 保存原图并创建任务
     ├──► 立即返回 taskId
@@ -156,6 +158,17 @@ PENDING → PROCESSING → COMPLETED
 ```
 
 服务端应记录每个子任务的状态，使服装、背景或姿势中的单项失败可以单独重试，而不必重新执行整个解析任务。
+
+## 后端开发
+
+后端位于 `services/api`，要求 JDK 21 和 Maven。执行测试：
+
+```bash
+cd services/api
+mvn test
+```
+
+本地启动前至少需要 PostgreSQL、SMTP 服务，并配置 `AUTH_CODE_PEPPER`。数据库连接、SMTP 和发件人信息通过 `DATABASE_*`、`MAIL_*` 环境变量覆盖 `application.yml` 中的本地默认值，敏感信息不得提交到仓库。
 
 ## 服务端模块
 
