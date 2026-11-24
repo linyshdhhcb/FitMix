@@ -12,4 +12,3 @@ public class FitMixApiApplication {
         SpringApplication.run(FitMixApiApplication.class, args);
     }
 }
-
