@@ -10,6 +10,7 @@ import com.fitmix.provider.domain.GenerationResult;
 import com.fitmix.provider.domain.ReferenceImage;
 import com.fitmix.provider.domain.ResolvedGenerationCommand;
 import com.fitmix.storage.application.ObjectStoragePort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -40,6 +41,8 @@ public class OpenAiImageProviderAdapter implements ImageProviderAdapter {
     private final RestClient restClient;
     private final ObjectStoragePort objectStorage;
 
+    // 必须显式标注：类中有两个构造函数，Spring 无法自动推断该用哪一个。
+    @Autowired
     public OpenAiImageProviderAdapter(OpenAiProviderProperties properties, ObjectStoragePort objectStorage) {
         this(createClient(properties), objectStorage);
     }
