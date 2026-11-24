@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- 日志根目录，可用 fitmix.logging.dir 或 LOG_DIR 环境变量覆盖 -->
+    <springProperty scope="context" name="LOG_DIR" source="fitmix.logging.dir" defaultValue="logs"/>
+
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{40} - %msg%n"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!--
+        按 日期/类别 分流：logs/2026-11-24/auth/auth.log
+        类别来自 MDC 的 logCategory，未设置时按 logger 名称推断（com.fitmix.auth.* -> auth）。
+    -->
+    <appender name="CATEGORY_FILE" class="ch.qos.logback.classic.sift.SiftingAppender">
+        <discriminator class="com.fitmix.common.logging.LogPathDiscriminator">
+            <key>logPath</key>
+            <defaultValue>unknown/unknown/unknown</defaultValue>
+        </discriminator>
+        <maxAppenderCount>400</maxAppenderCount>
+        <sift>
+            <appender name="CATEGORY-${logPath}" class="ch.qos.logback.core.rolling.RollingFileAppender">
+                <file>${LOG_DIR}/${logPath}.log</file>
+                <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                    <fileNamePattern>${LOG_DIR}/${logPath}-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                    <maxFileSize>50MB</maxFileSize>
+                    <maxHistory>30</maxHistory>
+                    <totalSizeCap>3GB</totalSizeCap>
+                </rollingPolicy>
+                <encoder>
+                    <pattern>${LOG_PATTERN}</pattern>
+                    <charset>UTF-8</charset>
+                </encoder>
+            </appender>
+        </sift>
+    </appender>
+
+    <!-- 所有 ERROR 额外汇总到 logs/2026-11-24/error/error.log，方便排障 -->
+    <appender name="ERROR_FILE" class="ch.qos.logback.classic.sift.SiftingAppender">
+        <discriminator class="com.fitmix.common.logging.LogPathDiscriminator">
+            <key>errorPath</key>
+            <category>error</category>
+            <defaultValue>unknown/unknown/unknown</defaultValue>
+        </discriminator>
+        <maxAppenderCount>60</maxAppenderCount>
+        <sift>
+            <appender name="ERROR-${errorPath}" class="ch.qos.logback.core.rolling.RollingFileAppender">
+                <file>${LOG_DIR}/${errorPath}.log</file>
+                <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+                    <level>ERROR</level>
+                </filter>
+                <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                    <fileNamePattern>${LOG_DIR}/${errorPath}-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                    <maxFileSize>50MB</maxFileSize>
+                    <maxHistory>30</maxHistory>
+                    <totalSizeCap>1GB</totalSizeCap>
+                </rollingPolicy>
+                <encoder>
+                    <pattern>${LOG_PATTERN}</pattern>
+                    <charset>UTF-8</charset>
+                </encoder>
+            </appender>
+        </sift>
+    </appender>
+
+    <!-- 业务日志级别统一由 application.yml 的 logging.level 控制 -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="CATEGORY_FILE"/>
+        <appender-ref ref="ERROR_FILE"/>
+    </root>
+
+</configuration>

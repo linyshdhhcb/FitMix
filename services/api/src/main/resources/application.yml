@@ -54,7 +54,15 @@ management:
       probes:
         enabled: true
 
+logging:
+  level:
+    root: INFO
+    com.fitmix: INFO
+
 fitmix:
+  logging:
+    # 日志根目录，实际文件为 <dir>/<yyyy-MM-dd>/<类别>/<类别>.log
+    dir: ${LOG_DIR:logs}
   auth:
     code-ttl: 10m
     resend-cooldown: 60s
