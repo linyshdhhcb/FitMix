@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   clearSession,
+  createWork,
   createAnalysisTask,
   fetchProtectedImage,
   getAnalysisTask,
   listWardrobe,
+  listWorks,
   logout,
   readSession,
   requestCode,
@@ -95,13 +97,15 @@ function App() {
 }
 
 function Studio({ session, onLogout }) {
-  const [activeView, setActiveView] = useState('analysis')
+  const [activeView, setActiveView] = useState('studio')
   const [file, setFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [task, setTask] = useState(null)
   const [resultImages, setResultImages] = useState({})
   const [wardrobe, setWardrobe] = useState([])
   const [wardrobeImages, setWardrobeImages] = useState({})
+  const [works, setWorks] = useState([])
+  const [workImages, setWorkImages] = useState({})
   const [loadingWardrobe, setLoadingWardrobe] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -110,10 +114,29 @@ function Studio({ session, onLogout }) {
   const wardrobeInputRef = useRef(null)
 
   useEffect(() => {
-    if (activeView !== 'wardrobe') return
+    if (activeView !== 'wardrobe' && activeView !== 'studio') return
     setLoadingWardrobe(true)
     listWardrobe().then(setWardrobe).catch((error) => setNotice(error.message)).finally(() => setLoadingWardrobe(false))
   }, [activeView])
+
+  useEffect(() => {
+    if (activeView !== 'works') return
+    listWorks().then(setWorks).catch((error) => setNotice(error.message))
+  }, [activeView])
+
+  useEffect(() => {
+    let disposed = false
+    works.forEach(async (work) => {
+      if (workImages[work.id]) return
+      try {
+        const url = await fetchProtectedImage(work.imageUrl)
+        if (!disposed) setWorkImages((current) => ({ ...current, [work.id]: url }))
+      } catch (error) {
+        if (!disposed) setNotice(error.message)
+      }
+    })
+    return () => { disposed = true }
+  }, [works])
 
   useEffect(() => {
     let disposed = false
@@ -169,18 +192,36 @@ function Studio({ session, onLogout }) {
     try { const item = await uploadWardrobe(nextFile); setWardrobe((items) => [item, ...items]); setNotice('衣橱素材已保存') } catch (error) { setNotice(error.message) } finally { setBusy(false); event.target.value = '' }
   }
 
+  async function handleGenerate(slots, prompt) {
+    const form = new FormData()
+    form.append('prompt', prompt)
+    for (const [role, value] of Object.entries(slots)) {
+      if (value instanceof File) form.append(role.toLowerCase(), value)
+      else if (value instanceof Blob) form.append(role.toLowerCase(), value, `${role.toLowerCase()}.png`)
+    }
+    setBusy(true); setNotice('正在生成造型，请稍候…')
+    try {
+      const work = await createWork(form)
+      setWorks((current) => [work, ...current])
+      setActiveView('works')
+      setNotice('造型已生成并保存到作品')
+    } catch (error) { setNotice(error.message) } finally { setBusy(false) }
+  }
+
   const statusLabel = task ? ({ PENDING: '排队中', PROCESSING: '解析中', COMPLETED: '已完成', PARTIAL_SUCCESS: '部分完成', FAILED: '失败' }[task.status] || task.status) : '等待图片'
   const completedCount = task?.results?.filter((item) => item.status === 'COMPLETED').length || 0
 
   return <div className="app-shell">
-    <header className="topbar"><div className="brand"><span className="brand-code">FM</span><span>FITMIX</span></div><div className="topbar-center">PHOTOGRAPHY DARKROOM <span>/{activeView === 'analysis' ? 'IMAGE ANALYSIS' : 'WARDROBE INDEX'}</span></div><div className="profile"><span>{session.user?.email || 'SIGNED IN'}</span><button onClick={async () => { await logout(); onLogout() }} aria-label="退出登录">退出</button></div></header>
+    <header className="topbar"><div className="brand"><span className="brand-code">FM</span><span>FITMIX</span></div><div className="topbar-center">PHOTOGRAPHY DARKROOM <span>/{activeView.toUpperCase()}</span></div><div className="profile"><span>{session.user?.email || 'SIGNED IN'}</span><button onClick={async () => { await logout(); onLogout() }} aria-label="退出登录">退出</button></div></header>
     <div className="workspace">
       <aside className="rail" aria-label="主导航">
-        <button className={activeView === 'analysis' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('analysis')} aria-label="图片解析"><Icon name="spark" /><small>解析</small></button>
+        <button className={activeView === 'studio' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('studio')} aria-label="造型工作台"><Icon name="spark" /><small>造型</small></button>
+        <button className={activeView === 'analysis' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('analysis')} aria-label="图片解析"><Icon name="image" /><small>解析</small></button>
         <button className={activeView === 'wardrobe' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('wardrobe')} aria-label="衣橱"><Icon name="hanger" /><small>衣橱</small></button>
+        <button className={activeView === 'works' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('works')} aria-label="作品"><Icon name="image" /><small>作品</small></button>
         <div className="rail-spacer" /><button className={sourcesOpen ? 'rail-button active' : 'rail-button'} onClick={() => setSourcesOpen(true)} aria-label="默认素材来源"><Icon name="settings" /><small>来源</small></button>
       </aside>
-      {activeView === 'analysis' ? <>
+      {activeView === 'studio' ? <StudioView wardrobe={wardrobe} images={wardrobeImages} busy={busy} onGenerate={handleGenerate} onOpenSources={() => setSourcesOpen(true)} /> : activeView === 'analysis' ? <>
         <main className="darkroom-main">
           <div className="page-heading"><div><p className="eyebrow">IMAGE ANALYSIS / 02</p><h2>图片解析</h2></div><span className="counter">{task ? `TASK ${task.id.slice(0, 8).toUpperCase()}` : 'NO ACTIVE TASK'}</span></div>
           <div className="canvas-wrap">
@@ -190,7 +231,7 @@ function Studio({ session, onLogout }) {
           <div className="canvas-actions"><button className="quiet-button" onClick={saveToWardrobe} disabled={!file || busy}><Icon name="hanger" />存入衣橱</button><button className="primary-button compact" onClick={startAnalysis} disabled={busy}>{busy ? '处理中…' : task && !['FAILED'].includes(task.status) ? '重新解析' : '开始解析'}<Icon name="arrow" /></button></div>
         </main>
         <Inspector task={task} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} />
-      </> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
+      </> : activeView === 'works' ? <WorksView works={works} images={workImages} /> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
     </div>
     {sourcesOpen && <SourcePanel onClose={() => setSourcesOpen(false)} />}
     {notice && <button className="toast" onClick={() => setNotice('')}><span className="toast-dot" />{notice}<Icon name="close" size={15} /></button>}
@@ -210,6 +251,41 @@ function SourcePanel({ onClose }) {
 
 function Inspector({ task, statusLabel, completedCount, resultImages }) {
   return <aside className="inspector"><div className="inspector-heading"><span className="eyebrow">TASK INSPECTOR</span><span className={task?.status === 'FAILED' ? 'status failed' : 'status'}><i />{statusLabel}</span></div><div className="inspector-block"><h3>解析目标</h3><p>从图片中提取人物服装、环境背景和姿势信息。</p><div className="target-list">{['GARMENT', 'BACKGROUND', 'POSE'].map((type) => { const result = task?.results?.find((item) => item.type === type); const done = result?.status === 'COMPLETED'; return <div className={done ? 'target done' : 'target'} key={type}><span className="target-index">{done ? <Icon name="check" size={13} /> : '0' + (['GARMENT', 'BACKGROUND', 'POSE'].indexOf(type) + 1)}</span><span>{resultLabels[type]}</span><small>{done ? '已提取' : result?.status === 'PROCESSING' ? '分析中' : '待处理'}</small>{resultImages[type] && <img src={resultImages[type]} alt={`${resultLabels[type]}结果`} />}</div> })}</div></div><div className="inspector-block metadata"><h3>任务信息</h3><dl><div><dt>状态</dt><dd>{statusLabel}</dd></div><div><dt>完成项</dt><dd>{completedCount} / 3</dd></div><div><dt>模型</dt><dd>gpt-image-2</dd></div></dl></div><div className="inspector-tip"><span>⌁</span><p>解析完成后，结果会自动保存到当前任务。你可以在衣橱里长期管理服装素材。</p></div></aside>
+}
+
+const studioSlots = [
+  ['face', '人脸', 'FACE REFERENCE', '保留人物身份与面部特征'],
+  ['garment', '服装', 'COSTUME-DB-01', '选择一件衣服作为主体'],
+  ['pose', '姿势', 'POSE-DB-01', '保留动作、朝向与构图'],
+  ['background', '背景', '自定义场景', '上传或生成一个场景'],
+]
+
+function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources }) {
+  const [slots, setSlots] = useState({ face: null, garment: null, pose: null, background: null })
+  const [prompt, setPrompt] = useState('生成一套自然、完整、适合日常穿着的全身造型。保留所选服装的材质、颜色与轮廓。')
+
+  async function chooseWardrobe(item) {
+    if (!images[item.id]) return
+    const response = await fetch(images[item.id])
+    const blob = await response.blob()
+    setSlots((current) => ({ ...current, garment: blob }))
+  }
+
+  function chooseFile(role, event) {
+    const file = event.target.files?.[0]
+    if (file) setSlots((current) => ({ ...current, [role]: file }))
+    event.target.value = ''
+  }
+
+  const selectedCount = Object.values(slots).filter(Boolean).length
+  return <main className="studio-main">
+    <div className="page-heading"><div><p className="eyebrow">OUTFIT STUDIO / 01</p><h2>组合一套造型</h2><p className="studio-lead">从四个素材槽位开始，把现实衣物放进一张新的画面。</p></div><button className="quiet-button" onClick={onOpenSources}><Icon name="arrow" />浏览默认图库</button></div>
+    <div className="studio-layout"><section className="studio-board"><div className="slot-grid">{studioSlots.map(([role, label, source, hint], index) => { const selected = slots[role]; return <article className={selected ? 'slot-card selected' : 'slot-card'} key={role}><div className="slot-top"><span className="slot-number">0{index + 1}</span><span className="slot-source">{source}</span></div><h3>{label}</h3><p>{selected ? (selected.name || '已选择素材') : hint}</p>{selected && <span className="slot-selected"><Icon name="check" size={13} />已选择</span>}<label className="slot-upload">{selected ? '替换素材' : '上传素材'}<input type="file" accept="image/*" hidden onChange={(event) => chooseFile(role, event)} /></label>{role === 'garment' && wardrobe.length > 0 && <div className="slot-wardrobe">{wardrobe.slice(0, 4).map((item) => <button key={item.id} onClick={() => chooseWardrobe(item)} className={images[item.id] && selected ? 'wardrobe-pick picked' : 'wardrobe-pick'} title={item.originalFilename}>{images[item.id] ? <img src={images[item.id]} alt="" /> : <Icon name="hanger" size={15} />}</button>)}</div>}</article> })}</div><label className="prompt-field"><span>创作指令 <small>可选</small></span><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows="3" /></label><div className="studio-footer"><span>{selectedCount} / 4 个素材已选择</span><button className="primary-button" disabled={!selectedCount || busy} onClick={() => onGenerate(slots, prompt)}>{busy ? '正在生成…' : '开始生成'}<Icon name="arrow" /></button></div></section><aside className="studio-side"><p className="eyebrow">WORKFLOW</p><div className="workflow-list"><div className="workflow-step active"><b>01</b><span>选择参考素材<small>人脸 · 服装 · 姿势 · 背景</small></span></div><div className="workflow-step"><b>02</b><span>图片模型生成<small>gpt-image-2</small></span></div><div className="workflow-step"><b>03</b><span>保存到作品<small>可继续编辑和导出</small></span></div></div><div className="studio-note"><span>⌁</span><p>默认图库只提供外部入口。受限图库素材不会被 FitMix 自动批量下载。</p></div></aside></div>
+  </main>
+}
+
+function WorksView({ works, images }) {
+  return <main className="works-main"><div className="page-heading"><div><p className="eyebrow">WORKS / 05</p><h2>作品</h2></div><span className="counter">{works.length} SAVED LOOKS</span></div>{works.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="spark" size={30} /></div><h3>还没有作品</h3><p>在造型工作台选择素材并生成第一套造型。</p></div> : <div className="works-grid">{works.map((work) => <article className="work-card" key={work.id}>{images[work.id] ? <img src={images[work.id]} alt="生成的穿搭作品" /> : <div className="work-placeholder"><Icon name="spark" /></div>}<div className="work-meta"><strong>{new Date(work.createdAt).toLocaleDateString('zh-CN')}</strong><span>{work.prompt}</span></div></article>)}</div>}</main>
 }
 
 function WardrobeView({ items, images, loading, busy, inputRef, onUpload, onAdd }) {

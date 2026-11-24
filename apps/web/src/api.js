@@ -99,6 +99,13 @@ export const createAnalysisTask = (file) => {
 
 export const getAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${taskId}`)
 
+export const listWorks = () => apiFetch('/api/v1/works')
+
+export const createWork = (formData) => apiFetch('/api/v1/works', {
+  method: 'POST',
+  body: formData,
+})
+
 export async function fetchProtectedImage(url) {
   const session = readSession()
   const response = await fetch(`${API_BASE}${url}`, {
