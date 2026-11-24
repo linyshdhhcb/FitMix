@@ -1,0 +1,29 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Java and Maven
+**/target/
+.mvn/timing.properties
+
+# Node
+**/node_modules/
+**/dist/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.yaml
+
+# Runtime files
+logs/
+uploads/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
