@@ -100,6 +100,7 @@ function Studio({ session, onLogout }) {
   const [task, setTask] = useState(null)
   const [resultImages, setResultImages] = useState({})
   const [wardrobe, setWardrobe] = useState([])
+  const [wardrobeImages, setWardrobeImages] = useState({})
   const [loadingWardrobe, setLoadingWardrobe] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -111,6 +112,20 @@ function Studio({ session, onLogout }) {
     setLoadingWardrobe(true)
     listWardrobe().then(setWardrobe).catch((error) => setNotice(error.message)).finally(() => setLoadingWardrobe(false))
   }, [activeView])
+
+  useEffect(() => {
+    let disposed = false
+    wardrobe.forEach(async (item) => {
+      if (wardrobeImages[item.id]) return
+      try {
+        const url = await fetchProtectedImage(item.originalUrl)
+        if (!disposed) setWardrobeImages((current) => ({ ...current, [item.id]: url }))
+      } catch (error) {
+        if (!disposed) setNotice(error.message)
+      }
+    })
+    return () => { disposed = true }
+  }, [wardrobe])
 
   useEffect(() => {
     if (!task || ['COMPLETED', 'PARTIAL_SUCCESS', 'FAILED'].includes(task.status)) return undefined
@@ -173,7 +188,7 @@ function Studio({ session, onLogout }) {
           <div className="canvas-actions"><button className="quiet-button" onClick={saveToWardrobe} disabled={!file || busy}><Icon name="hanger" />存入衣橱</button><button className="primary-button compact" onClick={startAnalysis} disabled={busy}>{busy ? '处理中…' : task && !['FAILED'].includes(task.status) ? '重新解析' : '开始解析'}<Icon name="arrow" /></button></div>
         </main>
         <Inspector task={task} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} />
-      </> : <WardrobeView items={wardrobe} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
+      </> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
     </div>
     {notice && <button className="toast" onClick={() => setNotice('')}><span className="toast-dot" />{notice}<Icon name="close" size={15} /></button>}
   </div>
@@ -183,8 +198,8 @@ function Inspector({ task, statusLabel, completedCount, resultImages }) {
   return <aside className="inspector"><div className="inspector-heading"><span className="eyebrow">TASK INSPECTOR</span><span className={task?.status === 'FAILED' ? 'status failed' : 'status'}><i />{statusLabel}</span></div><div className="inspector-block"><h3>解析目标</h3><p>从图片中提取人物服装、环境背景和姿势信息。</p><div className="target-list">{['GARMENT', 'BACKGROUND', 'POSE'].map((type) => { const result = task?.results?.find((item) => item.type === type); const done = result?.status === 'COMPLETED'; return <div className={done ? 'target done' : 'target'} key={type}><span className="target-index">{done ? <Icon name="check" size={13} /> : '0' + (['GARMENT', 'BACKGROUND', 'POSE'].indexOf(type) + 1)}</span><span>{resultLabels[type]}</span><small>{done ? '已提取' : result?.status === 'PROCESSING' ? '分析中' : '待处理'}</small>{resultImages[type] && <img src={resultImages[type]} alt={`${resultLabels[type]}结果`} />}</div> })}</div></div><div className="inspector-block metadata"><h3>任务信息</h3><dl><div><dt>状态</dt><dd>{statusLabel}</dd></div><div><dt>完成项</dt><dd>{completedCount} / 3</dd></div><div><dt>模型</dt><dd>gpt-image-2</dd></div></dl></div><div className="inspector-tip"><span>⌁</span><p>解析完成后，结果会自动保存到当前任务。你可以在衣橱里长期管理服装素材。</p></div></aside>
 }
 
-function WardrobeView({ items, loading, busy, inputRef, onUpload, onAdd }) {
-  return <main className="wardrobe-main"><input ref={inputRef} type="file" accept="image/*" hidden onChange={onUpload} /><div className="page-heading"><div><p className="eyebrow">WARDROBE INDEX / 03</p><h2>我的衣橱</h2></div><button className="primary-button compact" onClick={onAdd} disabled={busy}><Icon name="plus" />添加服装</button></div>{loading ? <div className="empty-state">正在读取衣橱素材…</div> : items.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="hanger" size={32} /></div><h3>衣橱还是空的</h3><p>把你已有的衣服拍下来，建立属于你的服装图库。</p><button className="quiet-button" onClick={onAdd}><Icon name="upload" />上传第一件</button></div> : <div className="wardrobe-grid">{items.map((item) => <article className="wardrobe-card" key={item.id}><div className="wardrobe-image"><img src={item.originalUrl} alt={item.originalFilename} /><span>{item.status}</span></div><div><strong>{item.originalFilename}</strong><small>{new Date(item.createdAt).toLocaleDateString('zh-CN')} · {(item.sizeBytes / 1024).toFixed(0)} KB</small></div></article>)}</div>}</main>
+function WardrobeView({ items, images, loading, busy, inputRef, onUpload, onAdd }) {
+  return <main className="wardrobe-main"><input ref={inputRef} type="file" accept="image/*" hidden onChange={onUpload} /><div className="page-heading"><div><p className="eyebrow">WARDROBE INDEX / 03</p><h2>我的衣橱</h2></div><button className="primary-button compact" onClick={onAdd} disabled={busy}><Icon name="plus" />添加服装</button></div>{loading ? <div className="empty-state">正在读取衣橱素材…</div> : items.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="hanger" size={32} /></div><h3>衣橱还是空的</h3><p>把你已有的衣服拍下来，建立属于你的服装图库。</p><button className="quiet-button" onClick={onAdd}><Icon name="upload" />上传第一件</button></div> : <div className="wardrobe-grid">{items.map((item) => <article className="wardrobe-card" key={item.id}><div className="wardrobe-image">{images[item.id] ? <img src={images[item.id]} alt={item.originalFilename} /> : <Icon name="hanger" size={28} />}<span>{item.status}</span></div><div><strong>{item.originalFilename}</strong><small>{new Date(item.createdAt).toLocaleDateString('zh-CN')} · {(item.sizeBytes / 1024).toFixed(0)} KB</small></div></article>)}</div>}</main>
 }
 
 export default App
