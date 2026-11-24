@@ -57,6 +57,18 @@ Web 首期已落地 Photography Darkroom 方向：邮箱验证码登录、图片
 
 参考 Mirra，后续可能接入 OpenAI、Google Gemini、火山方舟、xAI、OpenRouter、EveryAPI、阿里云百炼、Azure OpenAI、自建服务和其他 OpenAI 兼容服务。这些厂商并不完全使用同一种协议：请求格式、鉴权方式、参考图片传递方式、模型列表、输出格式和错误结构都可能不同，因此不能只通过修改 `baseUrl` 处理所有厂商。
 
+### 默认素材来源
+
+FitMix 提供 Mirra 默认素材图库的外部入口。图库图片不随仓库发布，前端只展示链接和条款摘要；后续如接入单项素材引用，也必须遵守来源方的单项使用限制。
+
+| 槽位 | 图库 | 条款摘要 |
+| --- | --- | --- |
+| 姿势 | [POSE-DB-01](https://ai-pose-gallery.pages.dev/) | 免费使用（含商用）；禁止再分发、批量下载或使用工具自动下载 |
+| 服装 | [COSTUME-DB-01](https://ai-costume-gallery.pages.dev/) | 免费使用（含商用）；禁止再分发、批量下载或使用工具自动下载 |
+| 人脸 | [FACE REFERENCE](https://ai-portrait-gallery.pages.dev/) | CC0；请勿用于冒充现实中的具体人物或不当内容 |
+
+完整的第三方内容说明见 [`NOTICE.md`](NOTICE.md)。
+
 ## 总体架构
 
 ```text

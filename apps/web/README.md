@@ -18,4 +18,6 @@ npm run dev
 - 衣橱上传与列表：`/api/v1/wardrobe/items`
 - 图片解析创建、轮询与结果图：`/api/v1/analysis-tasks`
 
+左侧“来源”入口提供 Mirra 默认的 POSE-DB-01、COSTUME-DB-01 和 FACE REFERENCE 外部图库链接与条款摘要。前端不抓取或打包这些图库图片。
+
 图片解析使用异步任务轮询，完成后在右侧检查器展示服装、背景和姿势结果。Web 端只持久化短时 Access Token，Refresh Token 由后端通过 `HttpOnly` Cookie 管理。
