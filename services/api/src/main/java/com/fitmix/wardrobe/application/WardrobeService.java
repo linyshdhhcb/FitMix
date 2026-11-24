@@ -4,6 +4,8 @@ import com.fitmix.storage.application.ObjectStoragePort;
 import com.fitmix.storage.config.StorageProperties;
 import com.fitmix.wardrobe.domain.WardrobeItem;
 import com.fitmix.wardrobe.domain.WardrobeItemStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
@@ -15,6 +17,8 @@ import java.util.UUID;
 
 @Service
 public class WardrobeService {
+    private static final Logger log = LoggerFactory.getLogger(WardrobeService.class);
+
     private static final Map<String, String> EXTENSIONS = Map.of(
             "image/jpeg", "jpg",
             "image/png", "png",
@@ -56,6 +60,7 @@ public class WardrobeService {
         );
         try {
             store.save(item);
+            log.info("Wardrobe item {} uploaded for user {} ({} bytes, {})", id, userId, size, mediaType);
             return item;
         } catch (RuntimeException exception) {
             try {
@@ -63,6 +68,7 @@ public class WardrobeService {
             } catch (RuntimeException ignored) {
                 exception.addSuppressed(ignored);
             }
+            log.error("Failed to persist wardrobe item {} for user {}; stored object removed", id, userId, exception);
             throw exception;
         }
     }
