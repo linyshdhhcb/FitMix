@@ -1,0 +1,144 @@
+package com.fitmix.generation.application;
+
+import com.fitmix.generation.domain.OutfitWork;
+import com.fitmix.provider.application.ImageGenerationPort;
+import com.fitmix.provider.domain.GeneratedImage;
+import com.fitmix.provider.domain.GenerationBackground;
+import com.fitmix.provider.domain.GenerationCommand;
+import com.fitmix.provider.domain.GenerationOperation;
+import com.fitmix.provider.domain.GenerationPurpose;
+import com.fitmix.provider.domain.GenerationResult;
+import com.fitmix.provider.domain.ReferenceImage;
+import com.fitmix.storage.application.ObjectStoragePort;
+import com.fitmix.storage.config.StorageProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class OutfitGenerationService {
+    private static final Logger log = LoggerFactory.getLogger(OutfitGenerationService.class);
+    private static final String DEFAULT_PROMPT = "Create a polished full-body fashion look by combining the supplied face, garment, pose and background references. Preserve the selected person's identity, garment details, pose and scene composition. Do not add text or logos.";
+
+    private final OutfitWorkStore store;
+    private final ImageGenerationPort imageGeneration;
+    private final ObjectStoragePort objectStorage;
+    private final StorageProperties storageProperties;
+    private final Clock clock;
+
+    public OutfitGenerationService(
+            OutfitWorkStore store,
+            ImageGenerationPort imageGeneration,
+            ObjectStoragePort objectStorage,
+            StorageProperties storageProperties,
+            Clock clock
+    ) {
+        this.store = store;
+        this.imageGeneration = imageGeneration;
+        this.objectStorage = objectStorage;
+        this.storageProperties = storageProperties;
+        this.clock = clock;
+    }
+
+    public OutfitWork generate(UUID userId, String prompt, List<GenerationImage> images) {
+        List<GenerationImage> inputs = images == null ? List.of() : images.stream().filter(image -> image != null).toList();
+        if (inputs.isEmpty()) {
+            throw new InvalidOutfitGenerationException("至少选择一张人脸、服装、姿势或背景素材");
+        }
+        if (inputs.size() > 16) {
+            throw new InvalidOutfitGenerationException("最多选择 16 张参考图片");
+        }
+        UUID workId = UUID.randomUUID();
+        List<String> inputKeys = new ArrayList<>();
+        String outputKey = null;
+        try {
+            List<ReferenceImage> references = new ArrayList<>();
+            for (GenerationImage image : inputs) {
+                validate(image);
+                String extension = extensionFor(image.mediaType());
+                String key = "users/%s/generations/%s/input-%s.%s".formatted(
+                        userId, workId, image.role().name().toLowerCase(Locale.ROOT), extension
+                );
+                objectStorage.put(key, image.content(), image.size(), image.mediaType());
+                inputKeys.add(key);
+                references.add(new ReferenceImage(key, image.mediaType(), image.role()));
+            }
+
+            String normalizedPrompt = prompt == null || prompt.isBlank() ? DEFAULT_PROMPT : prompt.trim();
+            GenerationCommand command = new GenerationCommand(
+                    GenerationPurpose.OUTFIT,
+                    GenerationOperation.EDIT,
+                    normalizedPrompt,
+                    references,
+                    1,
+                    "1024x1024",
+                    "high",
+                    GenerationBackground.AUTO,
+                    null,
+                    null,
+                    workId.toString()
+            );
+            GenerationResult result = imageGeneration.generate(command);
+            GeneratedImage generated = result.images().getFirst();
+            outputKey = "users/%s/works/%s.%s".formatted(userId, workId, extensionFor(generated.mediaType()));
+            byte[] content = generated.content();
+            objectStorage.put(outputKey, new ByteArrayInputStream(content), content.length, generated.mediaType());
+
+            OutfitWork work = new OutfitWork(workId, userId, outputKey, generated.mediaType(), normalizedPrompt, clock.instant());
+            store.save(work);
+            log.info("Outfit work {} generated for user {} with {} references", workId, userId, references.size());
+            return work;
+        } catch (RuntimeException exception) {
+            cleanup(inputKeys);
+            if (outputKey != null) cleanup(List.of(outputKey));
+            throw exception;
+        }
+    }
+
+    public List<OutfitWork> list(UUID userId) {
+        return store.findByUserId(userId);
+    }
+
+    public OutfitWork get(UUID userId, UUID workId) {
+        return store.findByIdAndUserId(workId, userId).orElseThrow(OutfitWorkNotFoundException::new);
+    }
+
+    public byte[] image(UUID userId, UUID workId) {
+        return objectStorage.get(get(userId, workId).objectKey());
+    }
+
+    private void validate(GenerationImage image) {
+        if (image.role() == null || image.content() == null) {
+            throw new InvalidOutfitGenerationException("参考素材不完整");
+        }
+        if (!List.of("image/jpeg", "image/png", "image/webp").contains(image.mediaType())) {
+            throw new InvalidOutfitGenerationException("只支持 JPEG、PNG 或 WebP 图片");
+        }
+        if (image.size() <= 0 || image.size() > storageProperties.maxUploadBytes()) {
+            throw new InvalidOutfitGenerationException("参考图片为空或超过上传大小限制");
+        }
+    }
+
+    private void cleanup(List<String> keys) {
+        for (String key : keys) {
+            try { objectStorage.delete(key); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private String extensionFor(String mediaType) {
+        return switch (mediaType.toLowerCase(Locale.ROOT)) {
+            case "image/jpeg" -> "jpg";
+            case "image/webp" -> "webp";
+            default -> "png";
+        };
+    }
+}
