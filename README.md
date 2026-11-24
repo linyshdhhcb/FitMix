@@ -181,6 +181,8 @@ cd services/api
 mvn test
 ```
 
+集成测试运行在 H2 的 PostgreSQL 兼容模式上，不依赖本地数据库，因此 PostgreSQL 专有的类型推断和语法不会被它发现。改动原生 SQL 时，请在本地 PostgreSQL 上实际跑一遍相关接口再提交。
+
 本地开发不需要在 IDE 中逐条设置环境变量：`application.yml` 通过 `spring.config.import` 读取仓库根目录的 `.env`，按 properties 格式解析，文件不存在时忽略。系统环境变量优先级更高，生产环境仍以部署时注入的变量为准。
 
 本地启动前至少需要 PostgreSQL，并配置 `AUTH_CODE_PEPPER`、`AUTH_JWT_SECRET` 和 `AUTH_REFRESH_TOKEN_PEPPER`。邮件默认使用 QQ 邮箱的 `smtp.qq.com:465` SSL SMTP；通过 `MAIL_USERNAME`、`MAIL_FROM` 配置邮箱，通过 `MAIL_PASSWORD` 配置 QQ 邮箱授权码（不是 QQ 密码）。
