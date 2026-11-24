@@ -55,6 +55,11 @@ class FitMixApiApplicationTests {
                 Integer.class
         );
         assertThat(sessionTableCount).isEqualTo(1);
+        Integer wardrobeTableCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'wardrobe_item'",
+                Integer.class
+        );
+        assertThat(wardrobeTableCount).isEqualTo(1);
     }
 
     @Test

@@ -4,12 +4,15 @@ import com.fitmix.auth.application.AuthRateLimitException;
 import com.fitmix.auth.application.EmailDeliveryException;
 import com.fitmix.auth.application.InvalidVerificationCodeException;
 import com.fitmix.auth.application.InvalidRefreshTokenException;
+import com.fitmix.wardrobe.application.InvalidWardrobeImageException;
+import com.fitmix.wardrobe.application.WardrobeItemNotFoundException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.Clock;
 
@@ -48,6 +51,18 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> handleInvalidRefreshToken() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(error("AUTH_REFRESH_TOKEN_INVALID", "登录状态已失效，请重新登录"));
+    }
+
+    @ExceptionHandler({InvalidWardrobeImageException.class, MaxUploadSizeExceededException.class})
+    ResponseEntity<ApiError> handleInvalidWardrobeImage() {
+        return ResponseEntity.badRequest()
+                .body(error("WARDROBE_IMAGE_INVALID", "图片格式不支持、为空或超过大小限制"));
+    }
+
+    @ExceptionHandler(WardrobeItemNotFoundException.class)
+    ResponseEntity<ApiError> handleWardrobeItemNotFound() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(error("WARDROBE_ITEM_NOT_FOUND", "衣橱素材不存在"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
