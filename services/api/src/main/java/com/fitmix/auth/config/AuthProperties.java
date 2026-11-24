@@ -9,6 +9,7 @@ public record AuthProperties(
         Duration codeTtl,
         Duration resendCooldown,
         int hourlyLimit,
+        int maxVerificationAttempts,
         String codePepper,
         String mailFrom
 ) {

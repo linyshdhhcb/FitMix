@@ -4,5 +4,7 @@ public enum ChallengeStatus {
     PENDING,
     SENT,
     DELIVERY_FAILED,
-    CONSUMED
+    CONSUMED,
+    EXPIRED,
+    LOCKED
 }

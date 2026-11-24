@@ -23,6 +23,11 @@ public class MyBatisEmailChallengeStore implements EmailChallengeStore {
     }
 
     @Override
+    public Optional<EmailLoginChallenge> findLatestSent(String normalizedEmail) {
+        return Optional.ofNullable(mapper.findLatestSent(normalizedEmail)).map(this::toDomain);
+    }
+
+    @Override
     public long countActiveSince(String normalizedEmail, Instant since) {
         return mapper.countActiveSince(normalizedEmail, since);
     }
@@ -35,6 +40,16 @@ public class MyBatisEmailChallengeStore implements EmailChallengeStore {
     @Override
     public void updateStatus(UUID id, ChallengeStatus status) {
         mapper.updateStatus(id, status.name());
+    }
+
+    @Override
+    public void recordFailedAttempt(UUID id, int maxAttempts) {
+        mapper.recordFailedAttempt(id, maxAttempts);
+    }
+
+    @Override
+    public boolean consumeIfSent(UUID id, Instant consumedAt) {
+        return mapper.consumeIfSent(id, consumedAt) == 1;
     }
 
     private EmailLoginChallenge toDomain(EmailLoginChallengeEntity entity) {

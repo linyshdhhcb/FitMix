@@ -2,6 +2,7 @@ package com.fitmix.common.api;
 
 import com.fitmix.auth.application.AuthRateLimitException;
 import com.fitmix.auth.application.EmailDeliveryException;
+import com.fitmix.auth.application.InvalidVerificationCodeException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,12 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> handleDeliveryFailure() {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(error("EMAIL_DELIVERY_FAILED", "验证码暂时无法发送，请稍后重试"));
+    }
+
+    @ExceptionHandler(InvalidVerificationCodeException.class)
+    ResponseEntity<ApiError> handleInvalidVerificationCode() {
+        return ResponseEntity.badRequest()
+                .body(error("AUTH_CODE_INVALID", "验证码错误、已过期或已使用"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

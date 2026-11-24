@@ -27,6 +27,7 @@ class EmailLoginServiceTests {
             Duration.ofMinutes(10),
             Duration.ofMinutes(1),
             5,
+            5,
             "test-pepper",
             "no-reply@fitmix.test"
     );
@@ -86,6 +87,14 @@ class EmailLoginServiceTests {
         }
 
         @Override
+        public Optional<EmailLoginChallenge> findLatestSent(String normalizedEmail) {
+            return challenges.stream()
+                    .filter(challenge -> challenge.normalizedEmail().equals(normalizedEmail))
+                    .filter(challenge -> challenge.status() == ChallengeStatus.SENT)
+                    .reduce((first, second) -> second);
+        }
+
+        @Override
         public long countActiveSince(String normalizedEmail, Instant since) {
             return challenges.stream()
                     .filter(challenge -> challenge.normalizedEmail().equals(normalizedEmail))
@@ -109,6 +118,15 @@ class EmailLoginServiceTests {
                     return;
                 }
             }
+        }
+
+        @Override
+        public void recordFailedAttempt(UUID id, int maxAttempts) {
+        }
+
+        @Override
+        public boolean consumeIfSent(UUID id, Instant consumedAt) {
+            return false;
         }
     }
 }
