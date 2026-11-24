@@ -38,7 +38,7 @@ Web、桌面和手机端以复用同一套界面为目标；微信小程序受�
 
 - Java + Spring Boot
 - Spring Security + JWT，使用邮箱验证码免密码登录
-- Spring WebClient 或 OpenAI Java SDK
+- Spring `RestClient` 调用图片模型 API
 - PostgreSQL
 - MyBatis-Plus
 - Flyway 数据库迁移
@@ -92,18 +92,16 @@ FitMix 使用**邮箱验证码免密码登录**，不要求用户创建或记忆
 - 邮箱经过规范化并建立唯一索引；更换邮箱时必须重新验证新邮箱。
 - 微信小程序后续可以绑定微信身份，但仍以同一个 FitMix 用户账号保存衣橱和作品。
 
-相关服务端接口：
+已实现的服务端接口：
 
 ```text
 POST /api/v1/auth/email/code       # 发送登录验证码
 POST /api/v1/auth/email/verify     # 验证并登录
 POST /api/v1/auth/token/refresh    # 刷新登录状态
 POST /api/v1/auth/logout           # 撤销当前会话
-GET  /api/v1/auth/sessions         # 查询已登录设备
-DELETE /api/v1/auth/sessions/{id}  # 退出指定设备
 ```
 
-当前后端已实现验证码生成、摘要存储、SMTP 发送、发送频率限制和统一错误响应。验证码校验、Token 签发与会话管理按上述顺序继续开发；未标记完成前，客户端不要依赖对应接口。
+当前后端已实现验证码生成、摘要存储、QQ SMTP 发送、发送频率限制、失败次数限制、首次登录自动创建用户、JWT Access Token、Refresh Token 轮换/重放撤销和统一错误响应。查询登录设备及退出指定设备尚未实现。
 
 ## 核心流程
 
@@ -125,7 +123,7 @@ DELETE /api/v1/auth/sessions/{id}  # 退出指定设备
 
 ### 图片解析
 
-用户上传一张包含主要人物的图片后，服务端创建异步任务，并行调用三次图片模型：
+用户上传一张包含主要人物的图片后，服务端创建异步任务，分别调用三次图片模型：
 
 ```text
 人物原图
@@ -146,7 +144,7 @@ POST /api/v1/analysis-tasks
     ├──► 保存原图并创建任务
     ├──► 立即返回 taskId
     ├──► 后台执行模型请求
-    └──► 客户端轮询或通过 SSE 获取状态
+    └──► 客户端通过查询接口轮询状态
 ```
 
 任务状态：
@@ -157,7 +155,20 @@ PENDING → PROCESSING → COMPLETED
                      → FAILED
 ```
 
-服务端应记录每个子任务的状态，使服装、背景或姿势中的单项失败可以单独重试，而不必重新执行整个解析任务。
+服务端记录每个子任务的状态、尝试次数和稳定错误码；单项失败不会覆盖已经成功的结果。单项重试接口与 SSE 推送属于后续功能。
+
+已实现的衣橱与图片解析接口：
+
+```text
+POST /api/v1/wardrobe/items                              # 上传服装原图
+GET  /api/v1/wardrobe/items                              # 查询个人衣橱
+GET  /api/v1/wardrobe/items/{itemId}/original            # 下载服装原图
+POST /api/v1/analysis-tasks                              # 上传人物图并创建异步任务
+GET  /api/v1/analysis-tasks/{taskId}                     # 查询任务和三个子结果
+GET  /api/v1/analysis-tasks/{taskId}/results/{type}/image # 下载生成结果
+```
+
+上述接口均按 JWT 中的用户 ID 隔离数据。上传支持 JPEG、PNG 和 WebP，默认限制 10 MB。
 
 ## 后端开发
 
@@ -168,23 +179,24 @@ cd services/api
 mvn test
 ```
 
-本地启动前至少需要 PostgreSQL，并配置 `AUTH_CODE_PEPPER`。邮件默认使用 QQ 邮箱的 `smtp.qq.com:465` SSL SMTP；通过 `MAIL_USERNAME`、`MAIL_FROM` 配置邮箱，通过 `MAIL_PASSWORD` 配置 QQ 邮箱授权码（不是 QQ 密码）。数据库连接和邮件配置可参考 `.env.example`，真实授权码和其他敏感信息不得提交到仓库。
+本地启动前至少需要 PostgreSQL，并配置 `AUTH_CODE_PEPPER`、`AUTH_JWT_SECRET` 和 `AUTH_REFRESH_TOKEN_PEPPER`。邮件默认使用 QQ 邮箱的 `smtp.qq.com:465` SSL SMTP；通过 `MAIL_USERNAME`、`MAIL_FROM` 配置邮箱，通过 `MAIL_PASSWORD` 配置 QQ 邮箱授权码（不是 QQ 密码）。
+
+图片模型默认路由到 `openai/gpt-image-2`。实际调用前设置 `OPENAI_ENABLED=true` 和 `OPENAI_API_KEY`；图片编辑使用 OpenAI Image API，参考图片从对象存储读取。对象存储本地开发默认使用 `local`，生产环境设置 `STORAGE_TYPE=s3` 并提供 S3/OSS/COS 兼容配置。完整环境变量见 `.env.example`，真实授权码、API Key 和对象存储密钥不得提交到仓库。
 
 ## 服务端模块
 
 ```text
 services/api/src/main/java/com/fitmix/
-├─ auth/              # 邮箱验证码、JWT、会话与微信身份绑定
+├─ auth/              # 邮箱验证码、JWT 与会话
 ├─ user/              # 用户与账号
 ├─ wardrobe/          # 个人衣橱与拍照存衣
 ├─ analysis/          # 图片解析任务
-├─ generation/        # 穿搭生成任务
-├─ artwork/           # 作品管理
-├─ provider/          # 图片模型协议、厂商配置、路由与调用记录
-├─ storage/           # S3、OSS、COS
-├─ task/              # 异步任务和状态管理
+├─ provider/          # 图片模型统一协议、OpenAI 适配与路由
+├─ storage/           # 本地及 S3/OSS/COS 兼容对象存储
 └─ common/            # 公共异常、配置和工具
 ```
+
+穿搭生成、作品管理、微信身份绑定和模型调用记录仍在规划中，新增时继续按业务模块建立独立包。
 
 ## 多模型厂商设计
 
@@ -232,7 +244,7 @@ idempotencyKey   业务幂等键
 
 ### 协议适配器
 
-首期实现 `OpenAiCompatibleAdapter`，供 OpenAI、EveryAPI 和自定义兼容服务复用。后续厂商分别实现适配器，避免在一个类中不断增加 `if/else`：
+当前已实现 `OpenAiImageProviderAdapter`，对接 OpenAI Image API 的生成与编辑端点。EveryAPI 等 OpenAI 兼容服务是否可复用该适配器，需要按其鉴权、字段和响应兼容程度验证；后续厂商分别实现适配器，避免在一个类中不断增加 `if/else`：
 
 ```text
 provider/
@@ -247,7 +259,7 @@ provider/
 │  ├─ GenerationCommand
 │  └─ GenerationResult
 ├─ adapter/
-│  ├─ openai/OpenAiCompatibleAdapter
+│  ├─ openai/OpenAiImageProviderAdapter
 │  ├─ azure/AzureOpenAiAdapter
 │  ├─ gemini/GeminiAdapter
 │  ├─ seedream/SeedreamAdapter
@@ -287,7 +299,7 @@ CONNECTION_TEST          连接测试
 
 ### 厂商配置与密钥
 
-MyBatis-Plus 管理以下核心表：
+后续管理动态厂商配置时，计划由 MyBatis-Plus 管理以下核心表：
 
 ```text
 ai_provider          厂商、协议、地址、启用状态和优先级
@@ -334,7 +346,7 @@ FitMix/
 - 账号默认使用邮箱验证码免密码登录，验证码和会话必须支持过期、限流与撤销。
 - 客户端不保存平台的模型 API Key，所有模型请求由服务端发起。
 - 原始图片与模型生成图片分开保存，生成结果必须允许用户确认和重新生成。
-- 上传使用对象存储预签名地址，避免大文件经过应用服务器中转。
+- 当前上传经过应用服务器；进入生产优化阶段后改用对象存储预签名地址。
 - 模型和对象存储都通过适配层接入，业务功能不得依赖单一供应商协议。
 - 模型路由必须先校验能力，所有厂商响应和错误必须归一化后再进入业务模块。
 - 所有外部请求设置超时、重试上限和幂等标识，避免重复扣费或生成重复作品。
