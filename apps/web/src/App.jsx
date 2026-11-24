@@ -1,0 +1,190 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  clearSession,
+  createAnalysisTask,
+  fetchProtectedImage,
+  getAnalysisTask,
+  listWardrobe,
+  logout,
+  readSession,
+  requestCode,
+  saveSession,
+  uploadWardrobe,
+  verifyCode,
+} from './api'
+
+const resultLabels = { GARMENT: '服装', BACKGROUND: '背景', POSE: '姿势' }
+
+function Icon({ name, size = 18 }) {
+  const paths = {
+    image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></>,
+    hanger: <><path d="M5 20h14" /><path d="M7 20c0-3 2.5-4 5-5.5 2.4-1.5 2.2-3.2.7-4.2-1.3-.9-3-.1-3.4 1.4" /><path d="M12 6.5V4" /></>,
+    spark: <><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z" /><path d="m19 16 .6 2.4L22 19l-2.4.6L19 22l-.6-2.4L16 19l2.4-.6L19 16Z" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1A1.7 1.7 0 0 0 8 15a1.7 1.7 0 0 0-1.6-1H6v-2.6h.4A1.7 1.7 0 0 0 8 10a1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2H15V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14h-.2a1.7 1.7 0 0 0-1.6 1Z" /></>,
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    upload: <><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M5 20h14" /></>,
+    arrow: <><path d="M5 12h13" /><path d="m13 6 6 6-6 6" /></>,
+    check: <path d="m5 12 4 4L19 6" />,
+    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  }
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{paths[name]}</svg>
+}
+
+function AuthScreen({ onAuthenticated }) {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (!cooldown) return undefined
+    const timer = window.setInterval(() => setCooldown((value) => Math.max(0, value - 1)), 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
+
+  async function handleCode(event) {
+    event.preventDefault()
+    setBusy(true); setMessage('')
+    try {
+      const result = await requestCode(email.trim())
+      setSent(true); setCooldown(result?.cooldownSeconds || result?.ttlSeconds || 60)
+      setMessage('验证码已发送，请检查邮箱')
+    } catch (error) { setMessage(error.message) } finally { setBusy(false) }
+  }
+
+  async function handleVerify(event) {
+    event.preventDefault()
+    setBusy(true); setMessage('')
+    try {
+      const session = await verifyCode(email.trim(), code.trim())
+      saveSession(session); onAuthenticated(session)
+    } catch (error) { setMessage(error.message) } finally { setBusy(false) }
+  }
+
+  return <main className="auth-screen">
+    <div className="auth-noise" />
+    <div className="auth-mark"><span>FM</span><small>FITMIX / DARKROOM</small></div>
+    <section className="auth-card">
+      <p className="eyebrow">PERSONAL IMAGE STUDIO · 01</p>
+      <h1>把衣服，<br /><em>放进你的画面。</em></h1>
+      <p className="auth-intro">用邮箱验证码登录，开始整理衣橱，解析每一张灵感图。</p>
+      <form onSubmit={sent ? handleVerify : handleCode}>
+        <label>邮箱地址<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required autoComplete="email" /></label>
+        {sent && <label>验证码<input className="code-input" inputMode="numeric" maxLength="6" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="000000" required autoFocus /></label>}
+        <button className="primary-button" disabled={busy || cooldown > 0 && !sent} type="submit">{busy ? '正在处理…' : sent ? '进入 FitMix' : cooldown ? `${cooldown}s 后重发` : '发送验证码'}<Icon name="arrow" /></button>
+      </form>
+      {sent && <button className="text-button" disabled={busy || cooldown > 0} onClick={handleCode}>重新发送验证码</button>}
+      {message && <p className="form-message" role="status">{message}</p>}
+      <p className="auth-footnote">继续即表示你同意 FitMix 的隐私说明。图片只用于你的创作空间。</p>
+    </section>
+  </main>
+}
+
+function App() {
+  const [session, setSession] = useState(readSession)
+  useEffect(() => {
+    const reset = () => setSession(null)
+    window.addEventListener('fitmix:session-expired', reset)
+    return () => window.removeEventListener('fitmix:session-expired', reset)
+  }, [])
+  if (!session) return <AuthScreen onAuthenticated={setSession} />
+  return <Studio session={session} onLogout={() => { clearSession(); setSession(null) }} />
+}
+
+function Studio({ session, onLogout }) {
+  const [activeView, setActiveView] = useState('analysis')
+  const [file, setFile] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [task, setTask] = useState(null)
+  const [resultImages, setResultImages] = useState({})
+  const [wardrobe, setWardrobe] = useState([])
+  const [loadingWardrobe, setLoadingWardrobe] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const inputRef = useRef(null)
+  const wardrobeInputRef = useRef(null)
+
+  useEffect(() => {
+    if (activeView !== 'wardrobe') return
+    setLoadingWardrobe(true)
+    listWardrobe().then(setWardrobe).catch((error) => setNotice(error.message)).finally(() => setLoadingWardrobe(false))
+  }, [activeView])
+
+  useEffect(() => {
+    if (!task || ['COMPLETED', 'PARTIAL_SUCCESS', 'FAILED'].includes(task.status)) return undefined
+    const timer = window.setInterval(async () => {
+      try { setTask(await getAnalysisTask(task.id)) } catch (error) { setNotice(error.message) }
+    }, 2500)
+    return () => window.clearInterval(timer)
+  }, [task])
+
+  useEffect(() => {
+    if (!task?.results) return
+    task.results.filter((item) => item.status === 'COMPLETED' && item.imageUrl && !resultImages[item.type]).forEach(async (item) => {
+      try { const url = await fetchProtectedImage(item.imageUrl); setResultImages((current) => ({ ...current, [item.type]: url })) } catch (error) { setNotice(error.message) }
+    })
+  }, [task, resultImages])
+
+  function selectFile(nextFile) {
+    if (!nextFile || !nextFile.type.startsWith('image/')) { setNotice('请选择 JPG、PNG 或 WebP 图片'); return }
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setFile(nextFile); setPreviewUrl(URL.createObjectURL(nextFile)); setTask(null); setResultImages({}); setNotice('图片已载入，准备解析')
+  }
+
+  async function startAnalysis() {
+    if (!file) return inputRef.current?.click()
+    setBusy(true); setNotice('解析任务已提交，正在等待模型返回…')
+    try { setTask(await createAnalysisTask(file)) } catch (error) { setNotice(error.message) } finally { setBusy(false) }
+  }
+
+  async function saveToWardrobe() {
+    if (!file) return setNotice('先载入一张服装图片')
+    setBusy(true); setNotice('正在保存到衣橱…')
+    try { await uploadWardrobe(file); setNotice('已保存到衣橱素材库') } catch (error) { setNotice(error.message) } finally { setBusy(false) }
+  }
+
+  async function handleWardrobeUpload(event) {
+    const nextFile = event.target.files?.[0]
+    if (!nextFile) return
+    setBusy(true); setNotice('正在保存衣橱素材…')
+    try { const item = await uploadWardrobe(nextFile); setWardrobe((items) => [item, ...items]); setNotice('衣橱素材已保存') } catch (error) { setNotice(error.message) } finally { setBusy(false); event.target.value = '' }
+  }
+
+  const statusLabel = task ? ({ PENDING: '排队中', PROCESSING: '解析中', COMPLETED: '已完成', PARTIAL_SUCCESS: '部分完成', FAILED: '失败' }[task.status] || task.status) : '等待图片'
+  const completedCount = task?.results?.filter((item) => item.status === 'COMPLETED').length || 0
+
+  return <div className="app-shell">
+    <header className="topbar"><div className="brand"><span className="brand-code">FM</span><span>FITMIX</span></div><div className="topbar-center">PHOTOGRAPHY DARKROOM <span>/{activeView === 'analysis' ? 'IMAGE ANALYSIS' : 'WARDROBE INDEX'}</span></div><div className="profile"><span>{session.user?.email || 'SIGNED IN'}</span><button onClick={async () => { await logout(); onLogout() }} aria-label="退出登录">退出</button></div></header>
+    <div className="workspace">
+      <aside className="rail" aria-label="主导航">
+        <button className={activeView === 'analysis' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('analysis')} aria-label="图片解析"><Icon name="spark" /><small>解析</small></button>
+        <button className={activeView === 'wardrobe' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('wardrobe')} aria-label="衣橱"><Icon name="hanger" /><small>衣橱</small></button>
+        <div className="rail-spacer" /><button className="rail-button" onClick={() => setNotice('设置中心即将开放')} aria-label="设置"><Icon name="settings" /><small>设置</small></button>
+      </aside>
+      {activeView === 'analysis' ? <>
+        <main className="darkroom-main">
+          <div className="page-heading"><div><p className="eyebrow">IMAGE ANALYSIS / 02</p><h2>图片解析</h2></div><span className="counter">{task ? `TASK ${task.id.slice(0, 8).toUpperCase()}` : 'NO ACTIVE TASK'}</span></div>
+          <div className="canvas-wrap">
+            <input ref={inputRef} type="file" accept="image/*" hidden onChange={(event) => selectFile(event.target.files?.[0])} />
+            {previewUrl ? <div className="image-stage"><img src={previewUrl} alt="待解析图片" /><div className="image-overlay"><span>{file?.name}</span><button onClick={() => inputRef.current?.click()}><Icon name="upload" />替换</button></div></div> : <button className="dropzone" onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]) }}><span className="drop-icon"><Icon name="image" size={28} /></span><strong>拖入一张图片</strong><span>或点击从设备选择 · JPG / PNG / WebP</span></button>}
+          </div>
+          <div className="canvas-actions"><button className="quiet-button" onClick={saveToWardrobe} disabled={!file || busy}><Icon name="hanger" />存入衣橱</button><button className="primary-button compact" onClick={startAnalysis} disabled={busy}>{busy ? '处理中…' : task && !['FAILED'].includes(task.status) ? '重新解析' : '开始解析'}<Icon name="arrow" /></button></div>
+        </main>
+        <Inspector task={task} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} />
+      </> : <WardrobeView items={wardrobe} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
+    </div>
+    {notice && <button className="toast" onClick={() => setNotice('')}><span className="toast-dot" />{notice}<Icon name="close" size={15} /></button>}
+  </div>
+}
+
+function Inspector({ task, statusLabel, completedCount, resultImages }) {
+  return <aside className="inspector"><div className="inspector-heading"><span className="eyebrow">TASK INSPECTOR</span><span className={task?.status === 'FAILED' ? 'status failed' : 'status'}><i />{statusLabel}</span></div><div className="inspector-block"><h3>解析目标</h3><p>从图片中提取人物服装、环境背景和姿势信息。</p><div className="target-list">{['GARMENT', 'BACKGROUND', 'POSE'].map((type) => { const result = task?.results?.find((item) => item.type === type); const done = result?.status === 'COMPLETED'; return <div className={done ? 'target done' : 'target'} key={type}><span className="target-index">{done ? <Icon name="check" size={13} /> : '0' + (['GARMENT', 'BACKGROUND', 'POSE'].indexOf(type) + 1)}</span><span>{resultLabels[type]}</span><small>{done ? '已提取' : result?.status === 'PROCESSING' ? '分析中' : '待处理'}</small>{resultImages[type] && <img src={resultImages[type]} alt={`${resultLabels[type]}结果`} />}</div> })}</div></div><div className="inspector-block metadata"><h3>任务信息</h3><dl><div><dt>状态</dt><dd>{statusLabel}</dd></div><div><dt>完成项</dt><dd>{completedCount} / 3</dd></div><div><dt>模型</dt><dd>gpt-image-2</dd></div></dl></div><div className="inspector-tip"><span>⌁</span><p>解析完成后，结果会自动保存到当前任务。你可以在衣橱里长期管理服装素材。</p></div></aside>
+}
+
+function WardrobeView({ items, loading, busy, inputRef, onUpload, onAdd }) {
+  return <main className="wardrobe-main"><input ref={inputRef} type="file" accept="image/*" hidden onChange={onUpload} /><div className="page-heading"><div><p className="eyebrow">WARDROBE INDEX / 03</p><h2>我的衣橱</h2></div><button className="primary-button compact" onClick={onAdd} disabled={busy}><Icon name="plus" />添加服装</button></div>{loading ? <div className="empty-state">正在读取衣橱素材…</div> : items.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="hanger" size={32} /></div><h3>衣橱还是空的</h3><p>把你已有的衣服拍下来，建立属于你的服装图库。</p><button className="quiet-button" onClick={onAdd}><Icon name="upload" />上传第一件</button></div> : <div className="wardrobe-grid">{items.map((item) => <article className="wardrobe-card" key={item.id}><div className="wardrobe-image"><img src={item.originalUrl} alt={item.originalFilename} /><span>{item.status}</span></div><div><strong>{item.originalFilename}</strong><small>{new Date(item.createdAt).toLocaleDateString('zh-CN')} · {(item.sizeBytes / 1024).toFixed(0)} KB</small></div></article>)}</div>}</main>
+}
+
+export default App

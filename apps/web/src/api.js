@@ -1,0 +1,121 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+const SESSION_KEY = 'fitmix.auth.session'
+
+export function readSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+  } catch {
+    return null
+  }
+}
+
+export function saveSession(session) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+}
+
+export function clearSession() {
+  localStorage.removeItem(SESSION_KEY)
+}
+
+async function parseResponse(response) {
+  if (response.status === 204) return null
+  const body = await response.text()
+  if (!body) return null
+  try {
+    return JSON.parse(body)
+  } catch {
+    return body
+  }
+}
+
+async function refreshSession(session) {
+  const response = await fetch(`${API_BASE}/api/v1/auth/token/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken: session?.refreshToken }),
+  })
+  if (!response.ok) throw new Error('登录已过期，请重新登录')
+  const data = await parseResponse(response)
+  const next = { ...session, ...data }
+  saveSession(next)
+  return next
+}
+
+export async function apiFetch(path, options = {}, retry = true) {
+  const session = readSession()
+  const headers = new Headers(options.headers || {})
+  if (session?.accessToken) headers.set('Authorization', `Bearer ${session.accessToken}`)
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+  })
+
+  if (response.status === 401 && retry && session) {
+    try {
+      await refreshSession(session)
+      return apiFetch(path, options, false)
+    } catch {
+      clearSession()
+      window.dispatchEvent(new Event('fitmix:session-expired'))
+    }
+  }
+
+  if (!response.ok) {
+    const error = await parseResponse(response)
+    throw new Error(error?.message || error?.code || `请求失败 (${response.status})`)
+  }
+  return parseResponse(response)
+}
+
+export const requestCode = (email) => apiFetch('/api/v1/auth/email/code', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email }),
+})
+
+export const verifyCode = (email, code) => apiFetch('/api/v1/auth/email/verify', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email, code, clientType: 'WEB', deviceName: 'FitMix Web' }),
+})
+
+export const listWardrobe = () => apiFetch('/api/v1/wardrobe/items')
+
+export const uploadWardrobe = (file) => {
+  const body = new FormData()
+  body.append('file', file)
+  return apiFetch('/api/v1/wardrobe/items', { method: 'POST', body })
+}
+
+export const createAnalysisTask = (file) => {
+  const body = new FormData()
+  body.append('file', file)
+  return apiFetch('/api/v1/analysis-tasks', { method: 'POST', body })
+}
+
+export const getAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${taskId}`)
+
+export async function fetchProtectedImage(url) {
+  const session = readSession()
+  const response = await fetch(`${API_BASE}${url}`, {
+    credentials: 'include',
+    headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
+  })
+  if (!response.ok) throw new Error('结果图片暂时无法加载')
+  return URL.createObjectURL(await response.blob())
+}
+
+export async function logout() {
+  try {
+    await apiFetch('/api/v1/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+  } finally {
+    clearSession()
+  }
+}
