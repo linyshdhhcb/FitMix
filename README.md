@@ -27,12 +27,14 @@ FitMix 是一个 AI 穿搭创作与个人衣橱应用。用户可以从脸、服
 
 | 平台 | 技术 |
 | --- | --- |
-| Web | React + TypeScript + Vite + TanStack Router/Query |
+| Web | React + Vite（首期使用轻量 JavaScript 组件，后续按共享类型演进到 TypeScript） |
 | Windows、macOS | Tauri，复用 Web 应用 |
 | Android、iOS | Capacitor，复用 Web 应用并接入相机、相册和文件系统 |
 | 微信小程序 | Taro + React，单独适配页面，复用接口 SDK、类型和业务规则 |
 
 Web、桌面和手机端以复用同一套界面为目标；微信小程序受运行环境限制，不强求复用 UI，只共享接口、数据模型、设计规范和无平台依赖的业务代码。
+
+Web 首期已落地 Photography Darkroom 方向：邮箱验证码登录、图片解析异步任务、结果图展示、拍照存衣/衣橱列表均通过 `/api/v1` 接口访问；本地开发使用 Vite 代理到 Spring Boot API。
 
 ### 服务端
 

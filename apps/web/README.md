@@ -1,0 +1,21 @@
+# FitMix Web
+
+当前 Web 端采用 Photography Darkroom 方向：冷蓝暗房背景、左侧工具轨、中央图片工作区和右侧任务检查器。
+
+## 本地开发
+
+```bash
+npm install
+npm run dev
+```
+
+开发服务器默认将 `/api` 代理到 `http://localhost:8080`。如需修改后端地址，可设置 `VITE_BACKEND_URL`；部署到独立域名时使用 `VITE_API_BASE_URL`。
+
+## 已接入接口
+
+- 邮箱验证码登录：`/api/v1/auth/email/code`、`/api/v1/auth/email/verify`
+- Access Token 刷新与退出：`/api/v1/auth/token/refresh`、`/api/v1/auth/logout`
+- 衣橱上传与列表：`/api/v1/wardrobe/items`
+- 图片解析创建、轮询与结果图：`/api/v1/analysis-tasks`
+
+图片解析使用异步任务轮询，完成后在右侧检查器展示服装、背景和姿势结果。Refresh Token 优先使用后端 Web Cookie，同时兼容响应体中的 token 以便本地开发代理使用。
