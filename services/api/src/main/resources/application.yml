@@ -60,3 +60,13 @@ fitmix:
   provider:
     default-provider: ${IMAGE_DEFAULT_PROVIDER:openai}
     default-model: ${IMAGE_DEFAULT_MODEL:gpt-image-2}
+  storage:
+    type: ${STORAGE_TYPE:local}
+    local-root: ${STORAGE_LOCAL_ROOT:uploads}
+    bucket: ${STORAGE_BUCKET:fitmix}
+    region: ${STORAGE_REGION:us-east-1}
+    endpoint: ${STORAGE_ENDPOINT:}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    path-style-access: ${STORAGE_PATH_STYLE_ACCESS:true}
+    max-upload-bytes: ${STORAGE_MAX_UPLOAD_BYTES:10485760}
