@@ -181,9 +181,37 @@ cd services/api
 mvn test
 ```
 
+本地开发不需要在 IDE 中逐条设置环境变量：`application.yml` 通过 `spring.config.import` 读取仓库根目录的 `.env`，按 properties 格式解析，文件不存在时忽略。系统环境变量优先级更高，生产环境仍以部署时注入的变量为准。
+
 本地启动前至少需要 PostgreSQL，并配置 `AUTH_CODE_PEPPER`、`AUTH_JWT_SECRET` 和 `AUTH_REFRESH_TOKEN_PEPPER`。邮件默认使用 QQ 邮箱的 `smtp.qq.com:465` SSL SMTP；通过 `MAIL_USERNAME`、`MAIL_FROM` 配置邮箱，通过 `MAIL_PASSWORD` 配置 QQ 邮箱授权码（不是 QQ 密码）。
 
 图片模型默认路由到 `openai/gpt-image-2`。实际调用前设置 `OPENAI_ENABLED=true` 和 `OPENAI_API_KEY`；图片编辑使用 OpenAI Image API，参考图片从对象存储读取。对象存储本地开发默认使用 `local`，生产环境设置 `STORAGE_TYPE=s3` 并提供 S3/OSS/COS 兼容配置。完整环境变量见 `.env.example`，真实授权码、API Key 和对象存储密钥不得提交到仓库。
+
+## 日志
+
+服务端使用 Logback 同时输出到控制台和文件。文件按“日期/类别”分目录，便于按天归档和按模块排障：
+
+```text
+logs/<yyyy-MM-dd>/<类别>/<类别>.log
+```
+
+类别由 logger 名称自动推断，业务代码只需按类声明 logger，不需要任何额外配置：
+
+```java
+private static final Logger log = LoggerFactory.getLogger(WardrobeService.class);
+```
+
+| 目录 | 来源 |
+| --- | --- |
+| `auth`、`user`、`wardrobe`、`analysis`、`provider`、`storage` | `com.fitmix.<模块>` 下的 logger |
+| `common` | `com.fitmix.common` 下的 logger |
+| `api` | HTTP 访问日志，由 `RequestLoggingFilter` 记录方法、路径、状态码和耗时 |
+| `error` | 所有 ERROR 及以上日志的汇总副本，包含堆栈 |
+| `app` | 兜底目录，Spring、Hibernate、Tomcat 等框架日志 |
+
+日志根目录由 `fitmix.logging.dir` 控制，默认 `logs`，可用环境变量 `LOG_DIR` 覆盖。单文件达到 50 MB 滚动，按天压缩并保留 30 天，普通日志总上限 3 GB，ERROR 汇总 1 GB。目录按需创建，业务模块开始写日志后才会出现对应类别目录。
+
+访问日志只记录方法、路径、状态码和耗时，不记录请求头、查询串和请求体，`/actuator/health` 不记录。日志中不得出现 API Key、邮箱验证码、Access/Refresh Token、完整 Prompt 和用户图片内容；排查具体请求时通过业务日志中的任务 ID 或用户 ID 关联，而不是记录请求体。
 
 ## 服务端模块
 
