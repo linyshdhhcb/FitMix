@@ -1,0 +1,48 @@
+package com.fitmix.common.api;
+
+import com.fitmix.auth.application.AuthRateLimitException;
+import com.fitmix.auth.application.EmailDeliveryException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.Clock;
+
+@RestControllerAdvice
+public class ApiExceptionHandler {
+    private final Clock clock;
+
+    public ApiExceptionHandler(Clock clock) {
+        this.clock = clock;
+    }
+
+    @ExceptionHandler(AuthRateLimitException.class)
+    ResponseEntity<ApiError> handleRateLimit(AuthRateLimitException exception) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, exception.retryAfter().toSeconds())));
+        return new ResponseEntity<>(
+                error("AUTH_RATE_LIMITED", "请稍后再获取验证码"),
+                headers,
+                HttpStatus.TOO_MANY_REQUESTS
+        );
+    }
+
+    @ExceptionHandler(EmailDeliveryException.class)
+    ResponseEntity<ApiError> handleDeliveryFailure() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(error("EMAIL_DELIVERY_FAILED", "验证码暂时无法发送，请稍后重试"));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiError> handleValidationFailure() {
+        return ResponseEntity.badRequest()
+                .body(error("INVALID_REQUEST", "请求参数不正确"));
+    }
+
+    private ApiError error(String code, String message) {
+        return new ApiError(code, message, clock.instant());
+    }
+}

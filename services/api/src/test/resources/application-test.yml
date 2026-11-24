@@ -9,3 +9,6 @@ spring:
   mail:
     host: localhost
     port: 3025
+fitmix:
+  auth:
+    code-pepper: test-only-code-pepper
