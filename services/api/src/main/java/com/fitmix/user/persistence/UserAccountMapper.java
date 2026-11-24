@@ -12,9 +12,17 @@ import java.util.UUID;
 @Mapper
 public interface UserAccountMapper extends BaseMapper<UserAccountEntity> {
 
+    // PostgreSQL infers the column types of a standalone VALUES list on its own, so without the
+    // explicit casts it typed created_at as text and refused to insert it into a
+    // timestamp with time zone column.
     @Update("""
             MERGE INTO app_user AS target
-            USING (VALUES (#{id}, #{email}, 'ACTIVE', #{now}, #{now}))
+            USING (VALUES (
+                    CAST(#{id} AS UUID),
+                    CAST(#{email} AS VARCHAR(320)),
+                    CAST('ACTIVE' AS VARCHAR(32)),
+                    CAST(#{now} AS TIMESTAMP WITH TIME ZONE),
+                    CAST(#{now} AS TIMESTAMP WITH TIME ZONE)))
                 AS source(id, email, status, created_at, updated_at)
             ON target.email = source.email
             WHEN NOT MATCHED THEN
