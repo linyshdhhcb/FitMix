@@ -1,3 +1,6 @@
+server:
+  port: 8856
+  forward-headers-strategy: framework
 spring:
   application:
     name: fitmix-api
@@ -32,9 +35,6 @@ mybatis-plus:
     map-underscore-to-camel-case: true
   global-config:
     banner: false
-
-server:
-  forward-headers-strategy: framework
 
 management:
   endpoints:
