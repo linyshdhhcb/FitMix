@@ -163,6 +163,22 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .app-view-works .view-layer { position: relative; inset: auto; min-height: 100vh; }
 .app-view-wardrobe .wardrobe-main,
 .app-view-works .works-main { position: relative; inset: auto; min-height: 100vh; margin: 0 58px 30px 216px; padding: 208px 20px 30px; overflow: visible; }
+.slot-preview { display: grid; grid-template-columns: 66px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 86px; margin: 18px 0 12px; padding: 8px; border: 1px solid #47748f; border-radius: 10px; color: #b1c6d1; background: #0c2740; text-align: left; }
+.slot-preview:hover, .slot-card.selected .slot-preview { border-color: #d8ef63; }
+.slot-preview-media { width: 66px; height: 70px; display: grid; place-items: center; overflow: hidden; color: #d8ef63; background: #092e4d; }
+.slot-preview-media img { width: 100%; height: 100%; object-fit: cover; }
+.slot-preview > span { font: 11px 'IBM Plex Mono', monospace; }
+.material-picker-backdrop { position: fixed; z-index: 20; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(1,13,25,.72); backdrop-filter: blur(8px); }
+.material-picker { width: min(720px, 100%); max-height: min(760px, calc(100vh - 48px)); overflow: auto; padding: 24px; border: 1px solid #5a8eaa; border-radius: 16px; background: #123f63; box-shadow: 0 24px 70px rgba(0,0,0,.35); }
+.material-picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding-bottom: 18px; border-bottom: 1px solid #47748f; }
+.material-picker h2 { margin: 0; color: #f4f5f3; font: 600 28px/1.1 'Manrope', sans-serif; letter-spacing: -.05em; }
+.material-picker-local { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; color: #b1c6d1; font: 12px 'IBM Plex Mono', monospace; }
+.material-picker-local .quiet-button { min-height: 38px; border-radius: 999px; }
+.material-picker-section { padding-top: 16px; border-top: 1px solid rgba(128,180,204,.22); }
+.picker-section-title { margin: 0 0 8px; color: #d8ef63; font: 11px 'IBM Plex Mono', monospace; letter-spacing: .08em; }
+.material-picker .catalog-picker { margin-top: 0; padding-top: 0; border-top: 0; }
+.material-picker .catalog-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); max-height: none; overflow: visible; }
+.material-picker .picker-wardrobe-grid { margin-bottom: 18px; }
 @media (max-width: 900px) {
   .app-view-studio .studio-main { padding-top: 176px; }
   .app-view-studio .studio-layout { width: auto; margin: 0 14px 30px 94px; }
