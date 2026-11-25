@@ -146,3 +146,20 @@ button:disabled { cursor: not-allowed; opacity: .54; }
   .stage-image { width: 100%; height: 78%; align-self: start; margin-top: 104px; }
   .stage::after { background: linear-gradient(180deg, #0c1f34e8 0, #0c1f3425 40%, #0c1f34f5 75%); }
 }
+
+/* The four studio slots belong to the document flow. They must expand with
+   their content so the browser page, rather than an inner panel, scrolls. */
+.app-view-studio { overflow: visible; }
+.app-view-studio .workspace,
+.app-view-studio .view-layer { position: relative; inset: auto; min-height: 100vh; }
+.app-view-studio .studio-main { position: relative; inset: auto; min-height: 100vh; padding-top: 208px; overflow: visible; }
+.app-view-studio .studio-layout { position: relative; inset: auto; width: min(42vw, 560px); height: auto !important; max-height: none; margin: 0 58px 30px auto; overflow: visible; }
+.app-view-studio .studio-layout .catalog-grid { max-height: none; overflow: visible; }
+@media (max-width: 900px) {
+  .app-view-studio .studio-main { padding-top: 176px; }
+  .app-view-studio .studio-layout { width: auto; margin: 0 14px 30px 94px; }
+}
+@media (max-width: 560px) {
+  .app-view-studio .studio-main { padding-top: 135px; }
+  .app-view-studio .studio-layout { margin: 0 14px 30px 72px; }
+}

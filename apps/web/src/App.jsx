@@ -217,7 +217,7 @@ function Studio({ session, onLogout }) {
   const statusLabel = task ? ({ PENDING: '排队中', PROCESSING: '解析中', COMPLETED: '已完成', PARTIAL_SUCCESS: '部分完成', FAILED: '失败' }[task.status] || task.status) : '等待图片'
   const completedCount = task?.results?.filter((item) => item.status === 'COMPLETED').length || 0
 
-  return <div className="app-shell">
+  return <div className={`app-shell app-view-${activeView}`}>
     <div className="stage"><img className="stage-image" src={previewUrl || stageImage || fallbackStage} alt="当前创作画面" /></div>
     <header className="topbar"><div className="brand"><span>FitMix</span><small>暗房</small></div><nav className="top-nav" aria-label="主导航"><button className={activeView === 'analysis' ? 'active' : ''} onClick={() => setActiveView('analysis')}>图片解析</button><button className={activeView === 'studio' ? 'active' : ''} onClick={() => setActiveView('studio')}>造型工作台</button><button className={activeView === 'wardrobe' ? 'active' : ''} onClick={() => setActiveView('wardrobe')}>衣橱</button><button className={activeView === 'works' ? 'active' : ''} onClick={() => setActiveView('works')}>作品</button></nav><div className="top-status">模型状态 <b>● 已连接</b><button className="profile-exit" onClick={async () => { await logout(); onLogout() }} aria-label="退出登录">退出</button></div></header>
     <div className="workspace">
