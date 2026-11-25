@@ -18,7 +18,8 @@ npm run dev
 - 衣橱上传与列表：`/api/v1/wardrobe/items`
 - 图片解析创建、轮询与结果图：`/api/v1/analysis-tasks`
 - 造型生成与作品管理：`/api/v1/works`
+- 默认图库目录：`/api/v1/material-catalogs/{slot}`
 
-左侧工作台提供人脸、服装、姿势、背景四个素材槽位；生成结果会进入作品页。左侧“来源”入口提供 Mirra 默认的 POSE-DB-01、COSTUME-DB-01 和 FACE REFERENCE 外部图库链接与条款摘要。前端不抓取或打包这些图库图片。
+左侧工作台提供人脸、服装、姿势、背景四个素材槽位；人脸、服装、姿势会在应用内实时展示图库缩略图和分类，点击后直接选择；背景支持本地上传，生成结果会进入作品页。左侧“来源”入口提供 Mirra 默认图库的外部说明链接与条款摘要。前端不批量抓取或打包图库图片。
 
 图片解析使用异步任务轮询，完成后在右侧检查器展示服装、背景和姿势结果。Web 端只持久化短时 Access Token，Refresh Token 由后端通过 `HttpOnly` Cookie 管理。

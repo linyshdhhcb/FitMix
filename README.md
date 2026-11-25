@@ -174,6 +174,7 @@ PENDING → PROCESSING → COMPLETED
 已实现的素材、解析与作品接口：
 
 ```text
+GET  /api/v1/material-catalogs/{slot}                    # 实时读取 FACE/GARMENT/POSE 图库目录
 POST /api/v1/wardrobe/items                              # 上传服装原图
 GET  /api/v1/wardrobe/items                              # 查询个人衣橱
 GET  /api/v1/wardrobe/items/{itemId}/original            # 下载服装原图
@@ -184,6 +185,8 @@ POST /api/v1/works                                         # 上传四类参考�
 GET  /api/v1/works                                         # 查询当前用户的作品
 GET  /api/v1/works/{workId}/image                          # 下载作品图片
 ```
+
+图库目录接口只读取索引和缩略图元数据；用户点击生成时，服务端才按素材 ID 单项读取对应原图，不批量下载图库内容。
 
 上述接口均按 JWT 中的用户 ID 隔离数据。上传支持 JPEG、PNG 和 WebP，默认限制 10 MB。
 
