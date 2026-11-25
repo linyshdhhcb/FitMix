@@ -161,8 +161,10 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .app-view-wardrobe .view-layer,
 .app-view-works .workspace,
 .app-view-works .view-layer { position: relative; inset: auto; min-height: 100vh; }
+.app-view-wardrobe .view-layer,
+.app-view-works .view-layer { padding-top: 132px; }
 .app-view-wardrobe .wardrobe-main,
-.app-view-works .works-main { position: relative; inset: auto; min-height: 100vh; margin: 132px 58px 30px 216px; padding: 76px 20px 30px; overflow: visible; }
+.app-view-works .works-main { position: relative; inset: auto; min-height: 100vh; margin: 0 58px 30px 216px; padding: 76px 20px 30px; overflow: visible; }
 .slot-preview { display: grid; grid-template-columns: 66px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 86px; margin: 18px 0 12px; padding: 8px; border: 1px solid #47748f; border-radius: 10px; color: #b1c6d1; background: #0c2740; text-align: left; }
 .slot-preview:hover, .slot-card.selected .slot-preview { border-color: #d8ef63; }
 .slot-preview-media { width: 66px; height: 70px; display: grid; place-items: center; overflow: hidden; color: #d8ef63; background: #092e4d; }
@@ -183,11 +185,15 @@ button:disabled { cursor: not-allowed; opacity: .54; }
   .app-view-studio .studio-main { padding-top: 176px; }
   .app-view-studio .studio-layout { width: auto; margin: 0 14px 30px 94px; }
   .app-view-wardrobe .wardrobe-main,
-  .app-view-works .works-main { margin: 104px 14px 30px 94px; padding: 72px 20px 30px; }
+  .app-view-works .works-main { margin: 0 14px 30px 94px; padding: 72px 20px 30px; }
+  .app-view-wardrobe .view-layer,
+  .app-view-works .view-layer { padding-top: 104px; }
 }
 @media (max-width: 560px) {
   .app-view-studio .studio-main { padding-top: 135px; }
   .app-view-studio .studio-layout { margin: 0 14px 30px 72px; }
   .app-view-wardrobe .wardrobe-main,
-  .app-view-works .works-main { margin: 82px 14px 30px 72px; padding: 53px 14px 30px; }
+  .app-view-works .works-main { margin: 0 14px 30px 72px; padding: 53px 14px 30px; }
+  .app-view-wardrobe .view-layer,
+  .app-view-works .view-layer { padding-top: 82px; }
 }
