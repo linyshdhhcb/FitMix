@@ -155,11 +155,23 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .app-view-studio .studio-main { position: relative; inset: auto; min-height: 100vh; padding-top: 208px; overflow: visible; }
 .app-view-studio .studio-layout { position: relative; inset: auto; width: min(42vw, 560px); height: auto !important; max-height: none; margin: 0 58px 30px auto; overflow: visible; }
 .app-view-studio .studio-layout .catalog-grid { max-height: none; overflow: visible; }
+.app-view-wardrobe,
+.app-view-works { overflow: visible; }
+.app-view-wardrobe .workspace,
+.app-view-wardrobe .view-layer,
+.app-view-works .workspace,
+.app-view-works .view-layer { position: relative; inset: auto; min-height: 100vh; }
+.app-view-wardrobe .wardrobe-main,
+.app-view-works .works-main { position: relative; inset: auto; min-height: 100vh; margin: 0 58px 30px 216px; padding: 208px 20px 30px; overflow: visible; }
 @media (max-width: 900px) {
   .app-view-studio .studio-main { padding-top: 176px; }
   .app-view-studio .studio-layout { width: auto; margin: 0 14px 30px 94px; }
+  .app-view-wardrobe .wardrobe-main,
+  .app-view-works .works-main { margin: 0 14px 30px 94px; padding: 176px 20px 30px; }
 }
 @media (max-width: 560px) {
   .app-view-studio .studio-main { padding-top: 135px; }
   .app-view-studio .studio-layout { margin: 0 14px 30px 72px; }
+  .app-view-wardrobe .wardrobe-main,
+  .app-view-works .works-main { margin: 0 14px 30px 72px; padding: 135px 14px 30px; }
 }
