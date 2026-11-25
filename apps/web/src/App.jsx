@@ -16,6 +16,7 @@ import {
   verifyCode,
 } from './api'
 import { materialSources } from './materialSources'
+import fallbackStage from '../design-demos/assets/face-1.webp'
 
 const resultLabels = { GARMENT: '服装', BACKGROUND: '背景', POSE: '姿势' }
 
@@ -98,9 +99,10 @@ function App() {
 }
 
 function Studio({ session, onLogout }) {
-  const [activeView, setActiveView] = useState('studio')
+  const [activeView, setActiveView] = useState('analysis')
   const [file, setFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
+  const [stageImage, setStageImage] = useState(fallbackStage)
   const [task, setTask] = useState(null)
   const [resultImages, setResultImages] = useState({})
   const [wardrobe, setWardrobe] = useState([])
@@ -171,7 +173,8 @@ function Studio({ session, onLogout }) {
   function selectFile(nextFile) {
     if (!nextFile || !nextFile.type.startsWith('image/')) { setNotice('请选择 JPG、PNG 或 WebP 图片'); return }
     if (previewUrl) URL.revokeObjectURL(previewUrl)
-    setFile(nextFile); setPreviewUrl(URL.createObjectURL(nextFile)); setTask(null); setResultImages({}); setNotice('图片已载入，准备解析')
+    const nextPreviewUrl = URL.createObjectURL(nextFile)
+    setFile(nextFile); setPreviewUrl(nextPreviewUrl); setStageImage(nextPreviewUrl); setTask(null); setResultImages({}); setNotice('图片已载入，准备解析')
   }
 
   async function startAnalysis() {
@@ -215,26 +218,26 @@ function Studio({ session, onLogout }) {
   const completedCount = task?.results?.filter((item) => item.status === 'COMPLETED').length || 0
 
   return <div className="app-shell">
-    <header className="topbar"><div className="brand"><span className="brand-code">FM</span><span>FITMIX</span></div><div className="topbar-center">PHOTOGRAPHY DARKROOM <span>/{activeView.toUpperCase()}</span></div><div className="profile"><span>{session.user?.email || 'SIGNED IN'}</span><button onClick={async () => { await logout(); onLogout() }} aria-label="退出登录">退出</button></div></header>
+    <div className="stage"><img className="stage-image" src={previewUrl || stageImage || fallbackStage} alt="当前创作画面" /></div>
+    <header className="topbar"><div className="brand"><span>FitMix</span><small>暗房</small></div><nav className="top-nav" aria-label="主导航"><button className={activeView === 'analysis' ? 'active' : ''} onClick={() => setActiveView('analysis')}>图片解析</button><button className={activeView === 'studio' ? 'active' : ''} onClick={() => setActiveView('studio')}>造型工作台</button><button className={activeView === 'wardrobe' ? 'active' : ''} onClick={() => setActiveView('wardrobe')}>衣橱</button><button className={activeView === 'works' ? 'active' : ''} onClick={() => setActiveView('works')}>作品</button></nav><div className="top-status">模型状态 <b>● 已连接</b><button className="profile-exit" onClick={async () => { await logout(); onLogout() }} aria-label="退出登录">退出</button></div></header>
     <div className="workspace">
       <aside className="rail" aria-label="主导航">
-        <button className={activeView === 'studio' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('studio')} aria-label="造型工作台"><Icon name="spark" /><small>造型</small></button>
-        <button className={activeView === 'analysis' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('analysis')} aria-label="图片解析"><Icon name="image" /><small>解析</small></button>
-        <button className={activeView === 'wardrobe' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('wardrobe')} aria-label="衣橱"><Icon name="hanger" /><small>衣橱</small></button>
-        <button className={activeView === 'works' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('works')} aria-label="作品"><Icon name="image" /><small>作品</small></button>
-        <div className="rail-spacer" /><button className={sourcesOpen ? 'rail-button active' : 'rail-button'} onClick={() => setSourcesOpen(true)} aria-label="默认素材来源"><Icon name="settings" /><small>来源</small></button>
+        <button className="rail-button rail-origin active" onClick={() => setActiveView('analysis')} aria-label="原图">◉</button>
+        <div className="rail-line" />
+        <button className={activeView === 'analysis' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('analysis')} aria-label="图片解析">01</button>
+        <button className={activeView === 'studio' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('studio')} aria-label="造型工作台">02</button>
+        <button className={activeView === 'wardrobe' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('wardrobe')} aria-label="衣橱">03</button>
+        <button className={activeView === 'works' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('works')} aria-label="作品">04</button>
+        <label className="rail-label">拆解视图</label>
       </aside>
-      {activeView === 'studio' ? <StudioView wardrobe={wardrobe} images={wardrobeImages} busy={busy} onGenerate={handleGenerate} onOpenSources={() => setSourcesOpen(true)} /> : activeView === 'analysis' ? <>
-        <main className="darkroom-main">
-          <div className="page-heading"><div><p className="eyebrow">IMAGE ANALYSIS / 02</p><h2>图片解析</h2></div><span className="counter">{task ? `TASK ${task.id.slice(0, 8).toUpperCase()}` : 'NO ACTIVE TASK'}</span></div>
-          <div className="canvas-wrap">
-            <input ref={inputRef} type="file" accept="image/*" hidden onChange={(event) => selectFile(event.target.files?.[0])} />
-            {previewUrl ? <div className="image-stage"><img src={previewUrl} alt="待解析图片" /><div className="image-overlay"><span>{file?.name}</span><button onClick={() => inputRef.current?.click()}><Icon name="upload" />替换</button></div></div> : <button className="dropzone" onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]) }}><span className="drop-icon"><Icon name="image" size={28} /></span><strong>拖入一张图片</strong><span>或点击从设备选择 · JPG / PNG / WebP</span></button>}
-          </div>
-          <div className="canvas-actions"><button className="quiet-button" onClick={saveToWardrobe} disabled={!file || busy}><Icon name="hanger" />存入衣橱</button><button className="primary-button compact" onClick={startAnalysis} disabled={busy}>{busy ? '处理中…' : task && !['FAILED'].includes(task.status) ? '重新解析' : '开始解析'}<Icon name="arrow" /></button></div>
+      <div className="view-layer">{activeView === 'studio' ? <StudioView wardrobe={wardrobe} images={wardrobeImages} busy={busy} onGenerate={handleGenerate} onOpenSources={() => setSourcesOpen(true)} onStageImage={setStageImage} /> : activeView === 'analysis' ? <>
+        <main className="analysis-view">
+          <input ref={inputRef} type="file" accept="image/*" hidden onChange={(event) => selectFile(event.target.files?.[0])} />
+          <section className="left-copy"><p className="eyebrow">IMAGE ANALYSIS / 001</p><h1>一张照片，<br />三种素材。</h1><p>把人物照片中的服装、背景和姿势分开保存，之后可以在工作台里重新组合。</p><div className="progress"><span className="done" /><span /><span /></div></section>
+          <div className="analysis-actions"><button className="quiet-button" onClick={saveToWardrobe} disabled={!file || busy}><Icon name="hanger" />存入衣橱</button><button className="primary-button" onClick={startAnalysis} disabled={busy}>{busy ? '处理中…' : task && !['FAILED'].includes(task.status) ? '重新解析' : '开始解析'}<Icon name="arrow" /></button></div>
         </main>
-        <Inspector task={task} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} />
-      </> : activeView === 'works' ? <WorksView works={works} images={workImages} /> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}
+        <Inspector task={task} file={file} previewUrl={previewUrl} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} onUpload={() => inputRef.current?.click()} onCancel={() => { setTask(null); setResultImages({}); setNotice('任务已取消') }} />
+      </> : activeView === 'works' ? <WorksView works={works} images={workImages} /> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}</div>
     </div>
     {sourcesOpen && <SourcePanel onClose={() => setSourcesOpen(false)} />}
     {notice && <button className="toast" onClick={() => setNotice('')}><span className="toast-dot" />{notice}<Icon name="close" size={15} /></button>}
@@ -252,8 +255,9 @@ function SourcePanel({ onClose }) {
   </div>
 }
 
-function Inspector({ task, statusLabel, completedCount, resultImages }) {
-  return <aside className="inspector"><div className="inspector-heading"><span className="eyebrow">TASK INSPECTOR</span><span className={task?.status === 'FAILED' ? 'status failed' : 'status'}><i />{statusLabel}</span></div><div className="inspector-block"><h3>解析目标</h3><p>从图片中提取人物服装、环境背景和姿势信息。</p><div className="target-list">{['GARMENT', 'BACKGROUND', 'POSE'].map((type) => { const result = task?.results?.find((item) => item.type === type); const done = result?.status === 'COMPLETED'; return <div className={done ? 'target done' : 'target'} key={type}><span className="target-index">{done ? <Icon name="check" size={13} /> : '0' + (['GARMENT', 'BACKGROUND', 'POSE'].indexOf(type) + 1)}</span><span>{resultLabels[type]}</span><small>{done ? '已提取' : result?.status === 'PROCESSING' ? '分析中' : '待处理'}</small>{resultImages[type] && <img src={resultImages[type]} alt={`${resultLabels[type]}结果`} />}</div> })}</div></div><div className="inspector-block metadata"><h3>任务信息</h3><dl><div><dt>状态</dt><dd>{statusLabel}</dd></div><div><dt>完成项</dt><dd>{completedCount} / 3</dd></div><div><dt>模型</dt><dd>gpt-image-2</dd></div></dl></div><div className="inspector-tip"><span>⌁</span><p>解析完成后，结果会自动保存到当前任务。你可以在衣橱里长期管理服装素材。</p></div></aside>
+function Inspector({ task, file, previewUrl, statusLabel, completedCount, resultImages, onUpload, onCancel }) {
+  const title = task ? `正在拆解 ${file?.name || `portrait-${task.id.slice(0, 6)}`}` : '等待上传图片'
+  return <aside className="inspector"><div className="inspector-head"><div><p className="eyebrow">TASK IN PROGRESS</p><h2>{title}</h2></div><button className="icon" onClick={onCancel} aria-label="关闭任务"><Icon name="close" size={16} /></button></div>{previewUrl ? <div className="source-card"><img src={previewUrl} alt="原始图片" /><div><span>source / {file?.name || 'portrait-001'}</span><span>{file?.type?.split('/')[1]?.toUpperCase() || 'JPG'} · {file?.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : '—'}</span></div></div> : <button className="source-empty" onClick={onUpload}><Icon name="upload" size={20} /><span>选择一张人物照片</span><small>JPG · PNG · WebP</small></button>}<div className="extract">{['GARMENT', 'BACKGROUND', 'POSE'].map((type, index) => { const result = task?.results?.find((item) => item.type === type); const done = result?.status === 'COMPLETED'; const state = done ? '已完成' : result?.status === 'PROCESSING' ? '解析中' : task?.status === 'FAILED' ? '失败' : '排队中'; return <div className="extract-row" key={type}><span className="no">0{index + 1}</span><div><strong>{resultLabels[type]}</strong><small>{type === 'GARMENT' ? '保留材质与轮廓' : type === 'BACKGROUND' ? '自然补全场景' : '保持朝向与机位'}</small>{resultImages[type] && <img src={resultImages[type]} alt={`${resultLabels[type]}结果`} />}</div><span className={done ? 'state ready' : 'state'}>{state}</span></div> })}</div><div className="bottom"><button className="secondary" onClick={onCancel}>取消任务</button><button className="primary" onClick={onUpload}>换一张图片</button></div><div className="hint">{task ? `已完成 ${completedCount} / 3 项 · ${statusLabel}` : '任务完成后，结果会自动进入你的衣橱素材库'}</div></aside>
 }
 
 const studioSlots = [
@@ -263,7 +267,7 @@ const studioSlots = [
   ['background', '背景', '自定义场景', '上传或生成一个场景'],
 ]
 
-function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources }) {
+function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources, onStageImage }) {
   const [slots, setSlots] = useState({ face: null, garment: null, pose: null, background: null })
   const [prompt, setPrompt] = useState('生成一套自然、完整、适合日常穿着的全身造型。保留所选服装的材质、颜色与轮廓。')
   const [catalogs, setCatalogs] = useState({})
@@ -288,16 +292,18 @@ function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources }) {
     const response = await fetch(images[item.id])
     const blob = await response.blob()
     setSlots((current) => ({ ...current, garment: { blob, title: item.originalFilename, wardrobeId: item.id } }))
+    onStageImage(images[item.id])
   }
 
   function chooseFile(role, event) {
     const file = event.target.files?.[0]
-    if (file) setSlots((current) => ({ ...current, [role]: file }))
+    if (file) { setSlots((current) => ({ ...current, [role]: file })); onStageImage(URL.createObjectURL(file)) }
     event.target.value = ''
   }
 
   function chooseCatalog(role, item) {
     setSlots((current) => ({ ...current, [role.toLowerCase()]: { catalogId: item.id, title: item.title || item.id, thumbnailUrl: item.thumbnailUrl } }))
+    if (item.thumbnailUrl) onStageImage(item.thumbnailUrl)
   }
 
   const selectedCount = Object.values(slots).filter(Boolean).length
