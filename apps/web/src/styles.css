@@ -30,7 +30,7 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .stage { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; overflow: hidden; background: #1d506e; }
 .stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #092e4de8 0%, #092e4d4a 25%, transparent 58%, #092e4de0 100%); }
 .stage-image { width: min(82vw, 1050px); height: 100%; object-fit: cover; filter: contrast(1.04) saturate(.7); opacity: .78; }
-.topbar { position: absolute; z-index: 4; inset: 0 0 auto; height: 178px; display: flex; align-items: flex-start; gap: 28px; padding: 62px 58px 0; border-bottom: 1px solid #ffffff1f; background: transparent; }
+.topbar { position: absolute; z-index: 4; inset: 0 0 auto; height: 132px; display: flex; align-items: flex-start; gap: 28px; padding: 42px 58px 0; border-bottom: 0; background: linear-gradient(180deg, rgba(9,46,77,.32) 0%, rgba(9,46,77,0) 100%); }
 .brand { gap: 0; color: #f4f5f3; font: 800 24px/1 'Manrope', sans-serif; letter-spacing: -.05em; }
 .brand small { margin-left: 12px; color: #b1c6d1; font: 400 12px 'IBM Plex Mono', monospace; letter-spacing: 0; }
 .top-nav { display: flex; gap: 31px; margin-left: 16px; }
