@@ -164,7 +164,7 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .app-view-wardrobe .view-layer,
 .app-view-works .view-layer { padding-top: 132px; }
 .app-view-wardrobe .wardrobe-main,
-.app-view-works .works-main { position: relative; inset: auto; min-height: 100vh; margin: 0 58px 30px 216px; padding: 76px 20px 30px; overflow: visible; }
+.app-view-works .works-main { position: relative; inset: auto; min-height: 100vh; margin: 0 58px 30px 216px; padding: 76px 20px 30px; overflow: visible; background: transparent; }
 .slot-preview { display: grid; grid-template-columns: 66px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 86px; margin: 18px 0 12px; padding: 8px; border: 1px solid #47748f; border-radius: 10px; color: #b1c6d1; background: #0c2740; text-align: left; }
 .slot-preview:hover, .slot-card.selected .slot-preview { border-color: #d8ef63; }
 .slot-preview-media { width: 66px; height: 70px; display: grid; place-items: center; overflow: hidden; color: #d8ef63; background: #092e4d; }
