@@ -1,6 +1,9 @@
 package com.fitmix.generation.api;
 
 import com.fitmix.generation.application.GenerationImage;
+import com.fitmix.catalog.application.FetchedMaterial;
+import com.fitmix.catalog.application.MaterialCatalogService;
+import com.fitmix.catalog.domain.MaterialSlot;
 import com.fitmix.generation.application.OutfitGenerationService;
 import com.fitmix.generation.domain.OutfitWork;
 import com.fitmix.provider.domain.ReferenceImageRole;
@@ -18,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -27,13 +30,21 @@ import java.util.UUID;
 @RequestMapping("/api/v1/works")
 public class OutfitGenerationController {
     private final OutfitGenerationService service;
+    private final MaterialCatalogService catalogService;
 
-    public OutfitGenerationController(OutfitGenerationService service) { this.service = service; }
+    public OutfitGenerationController(OutfitGenerationService service, MaterialCatalogService catalogService) {
+        this.service = service;
+        this.catalogService = catalogService;
+    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public OutfitWorkResponse generate(
             @AuthenticationPrincipal Jwt jwt,
             @RequestPart(value = "prompt", required = false) String prompt,
+            @RequestPart(value = "faceId", required = false) String faceId,
+            @RequestPart(value = "garmentId", required = false) String garmentId,
+            @RequestPart(value = "poseId", required = false) String poseId,
+            @RequestPart(value = "backgroundId", required = false) String backgroundId,
             @RequestPart(value = "face", required = false) MultipartFile face,
             @RequestPart(value = "garment", required = false) MultipartFile garment,
             @RequestPart(value = "pose", required = false) MultipartFile pose,
@@ -41,10 +52,10 @@ public class OutfitGenerationController {
     ) {
         try {
             List<GenerationImage> images = new ArrayList<>();
-            add(images, face, ReferenceImageRole.FACE);
-            add(images, garment, ReferenceImageRole.GARMENT);
-            add(images, pose, ReferenceImageRole.POSE);
-            add(images, background, ReferenceImageRole.BACKGROUND);
+            add(images, faceId, face, MaterialSlot.FACE, ReferenceImageRole.FACE);
+            add(images, garmentId, garment, MaterialSlot.GARMENT, ReferenceImageRole.GARMENT);
+            add(images, poseId, pose, MaterialSlot.POSE, ReferenceImageRole.POSE);
+            add(images, backgroundId, background, MaterialSlot.BACKGROUND, ReferenceImageRole.BACKGROUND);
             return toResponse(service.generate(userId(jwt), prompt, images));
         } catch (IOException exception) {
             throw new com.fitmix.generation.application.InvalidOutfitGenerationException("无法读取参考图片");
@@ -64,8 +75,12 @@ public class OutfitGenerationController {
                 .body(service.image(userId(jwt), workId));
     }
 
-    private void add(List<GenerationImage> images, MultipartFile file, ReferenceImageRole role) throws IOException {
-        if (file != null && !file.isEmpty()) {
+    private void add(List<GenerationImage> images, String catalogId, MultipartFile file, MaterialSlot slot, ReferenceImageRole role) throws IOException {
+        if (catalogId != null && !catalogId.isBlank()) {
+            FetchedMaterial material = catalogService.fetchSelected(slot, catalogId);
+            byte[] content = material.content();
+            images.add(new GenerationImage(role, material.filename(), material.mediaType(), content.length, new ByteArrayInputStream(content)));
+        } else if (file != null && !file.isEmpty()) {
             images.add(new GenerationImage(role, file.getOriginalFilename(), file.getContentType(), file.getSize(), file.getInputStream()));
         }
     }

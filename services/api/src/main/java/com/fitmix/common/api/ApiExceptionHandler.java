@@ -4,6 +4,7 @@ import com.fitmix.analysis.application.AnalysisTaskNotFoundException;
 import com.fitmix.analysis.application.InvalidAnalysisImageException;
 import com.fitmix.generation.application.InvalidOutfitGenerationException;
 import com.fitmix.generation.application.OutfitWorkNotFoundException;
+import com.fitmix.catalog.application.MaterialCatalogException;
 import com.fitmix.auth.application.AuthRateLimitException;
 import com.fitmix.auth.application.EmailDeliveryException;
 import com.fitmix.auth.application.InvalidVerificationCodeException;
@@ -90,6 +91,12 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> handleOutfitWorkNotFound() {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(error("OUTFIT_WORK_NOT_FOUND", "作品不存在"));
+    }
+
+    @ExceptionHandler(MaterialCatalogException.class)
+    ResponseEntity<ApiError> handleMaterialCatalog(MaterialCatalogException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(error("MATERIAL_CATALOG_UNAVAILABLE", exception.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
