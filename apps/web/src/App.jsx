@@ -5,6 +5,7 @@ import {
   createAnalysisTask,
   fetchProtectedImage,
   getAnalysisTask,
+  getMaterialCatalog,
   listWardrobe,
   listWorks,
   logout,
@@ -196,8 +197,10 @@ function Studio({ session, onLogout }) {
     const form = new FormData()
     form.append('prompt', prompt)
     for (const [role, value] of Object.entries(slots)) {
-      if (value instanceof File) form.append(role.toLowerCase(), value)
+      if (value?.catalogId) form.append(`${role}Id`, value.catalogId)
+      else if (value instanceof File) form.append(role.toLowerCase(), value)
       else if (value instanceof Blob) form.append(role.toLowerCase(), value, `${role.toLowerCase()}.png`)
+      else if (value?.blob instanceof Blob) form.append(role.toLowerCase(), value.blob, `${role.toLowerCase()}.png`)
     }
     setBusy(true); setNotice('正在生成造型，请稍候…')
     try {
@@ -263,12 +266,28 @@ const studioSlots = [
 function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources }) {
   const [slots, setSlots] = useState({ face: null, garment: null, pose: null, background: null })
   const [prompt, setPrompt] = useState('生成一套自然、完整、适合日常穿着的全身造型。保留所选服装的材质、颜色与轮廓。')
+  const [catalogs, setCatalogs] = useState({})
+  const [catalogErrors, setCatalogErrors] = useState({})
+  const [filters, setFilters] = useState({ FACE: '', GARMENT: '', POSE: '' })
+
+  useEffect(() => {
+    let disposed = false
+    ;['FACE', 'GARMENT', 'POSE'].forEach(async (slot) => {
+      try {
+        const catalog = await getMaterialCatalog(slot)
+        if (!disposed) setCatalogs((current) => ({ ...current, [slot]: catalog }))
+      } catch (error) {
+        if (!disposed) setCatalogErrors((current) => ({ ...current, [slot]: error.message }))
+      }
+    })
+    return () => { disposed = true }
+  }, [])
 
   async function chooseWardrobe(item) {
     if (!images[item.id]) return
     const response = await fetch(images[item.id])
     const blob = await response.blob()
-    setSlots((current) => ({ ...current, garment: blob }))
+    setSlots((current) => ({ ...current, garment: { blob, title: item.originalFilename, wardrobeId: item.id } }))
   }
 
   function chooseFile(role, event) {
@@ -277,11 +296,22 @@ function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources }) {
     event.target.value = ''
   }
 
+  function chooseCatalog(role, item) {
+    setSlots((current) => ({ ...current, [role.toLowerCase()]: { catalogId: item.id, title: item.title || item.id, thumbnailUrl: item.thumbnailUrl } }))
+  }
+
   const selectedCount = Object.values(slots).filter(Boolean).length
   return <main className="studio-main">
     <div className="page-heading"><div><p className="eyebrow">OUTFIT STUDIO / 01</p><h2>组合一套造型</h2><p className="studio-lead">从四个素材槽位开始，把现实衣物放进一张新的画面。</p></div><button className="quiet-button" onClick={onOpenSources}><Icon name="arrow" />浏览默认图库</button></div>
-    <div className="studio-layout"><section className="studio-board"><div className="slot-grid">{studioSlots.map(([role, label, source, hint], index) => { const selected = slots[role]; return <article className={selected ? 'slot-card selected' : 'slot-card'} key={role}><div className="slot-top"><span className="slot-number">0{index + 1}</span><span className="slot-source">{source}</span></div><h3>{label}</h3><p>{selected ? (selected.name || '已选择素材') : hint}</p>{selected && <span className="slot-selected"><Icon name="check" size={13} />已选择</span>}<label className="slot-upload">{selected ? '替换素材' : '上传素材'}<input type="file" accept="image/*" hidden onChange={(event) => chooseFile(role, event)} /></label>{role === 'garment' && wardrobe.length > 0 && <div className="slot-wardrobe">{wardrobe.slice(0, 4).map((item) => <button key={item.id} onClick={() => chooseWardrobe(item)} className={images[item.id] && selected ? 'wardrobe-pick picked' : 'wardrobe-pick'} title={item.originalFilename}>{images[item.id] ? <img src={images[item.id]} alt="" /> : <Icon name="hanger" size={15} />}</button>)}</div>}</article> })}</div><label className="prompt-field"><span>创作指令 <small>可选</small></span><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows="3" /></label><div className="studio-footer"><span>{selectedCount} / 4 个素材已选择</span><button className="primary-button" disabled={!selectedCount || busy} onClick={() => onGenerate(slots, prompt)}>{busy ? '正在生成…' : '开始生成'}<Icon name="arrow" /></button></div></section><aside className="studio-side"><p className="eyebrow">WORKFLOW</p><div className="workflow-list"><div className="workflow-step active"><b>01</b><span>选择参考素材<small>人脸 · 服装 · 姿势 · 背景</small></span></div><div className="workflow-step"><b>02</b><span>图片模型生成<small>gpt-image-2</small></span></div><div className="workflow-step"><b>03</b><span>保存到作品<small>可继续编辑和导出</small></span></div></div><div className="studio-note"><span>⌁</span><p>默认图库只提供外部入口。受限图库素材不会被 FitMix 自动批量下载。</p></div></aside></div>
+    <div className="studio-layout"><section className="studio-board"><div className="slot-grid">{studioSlots.map(([role, label, source, hint], index) => { const selected = slots[role]; const catalog = catalogs[role.toUpperCase()]; return <article className={selected ? 'slot-card selected' : 'slot-card'} key={role}><div className="slot-top"><span className="slot-number">0{index + 1}</span><span className="slot-source">{catalog?.sourceCode || source}</span></div><div className="slot-title-row"><h3>{label}</h3>{selected?.thumbnailUrl && <img className="slot-thumb" src={selected.thumbnailUrl} alt="" />}</div><p>{selected ? (selected.title || '已选择素材') : hint}</p>{selected && <span className="slot-selected"><Icon name="check" size={13} />已选择</span>}{role !== 'background' && <CatalogPicker role={role.toUpperCase()} catalog={catalog} filter={filters[role.toUpperCase()]} error={catalogErrors[role.toUpperCase()]} selectedId={selected?.catalogId} onFilter={(value) => setFilters((current) => ({ ...current, [role.toUpperCase()]: value }))} onSelect={(item) => chooseCatalog(role, item)} />}{role === 'garment' && wardrobe.length > 0 && <div className="slot-wardrobe">{wardrobe.slice(0, 4).map((item) => <button key={item.id} onClick={() => chooseWardrobe(item)} className={images[item.id] && selected?.wardrobeId === item.id ? 'wardrobe-pick picked' : 'wardrobe-pick'} title={item.originalFilename}>{images[item.id] ? <img src={images[item.id]} alt="" /> : <Icon name="hanger" size={15} />}</button>)}</div>}<label className="slot-upload">{selected ? '上传替换' : '上传本地素材'}<input type="file" accept="image/*" hidden onChange={(event) => chooseFile(role, event)} /></label></article> })}</div><label className="prompt-field"><span>创作指令 <small>可选</small></span><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows="3" /></label><div className="studio-footer"><span>{selectedCount} / 4 个素材已选择</span><button className="primary-button" disabled={!selectedCount || busy} onClick={() => onGenerate(slots, prompt)}>{busy ? '正在生成…' : '开始生成'}<Icon name="arrow" /></button></div></section><aside className="studio-side"><p className="eyebrow">WORKFLOW</p><div className="workflow-list"><div className="workflow-step active"><b>01</b><span>选择参考素材<small>图库缩略图直接选择</small></span></div><div className="workflow-step"><b>02</b><span>图片模型生成<small>gpt-image-2</small></span></div><div className="workflow-step"><b>03</b><span>保存到作品<small>可继续编辑和导出</small></span></div></div><div className="studio-note"><span>⌁</span><p>缩略图来自图库目录；只有你点击生成时，后端才会单项读取选中的原图。</p></div></aside></div>
   </main>
+}
+
+function CatalogPicker({ role, catalog, filter, error, selectedId, onFilter, onSelect }) {
+  if (error) return <div className="catalog-status">图库暂时不可用，请使用本地上传。</div>
+  if (!catalog) return <div className="catalog-status">正在载入图库目录…</div>
+  const items = catalog.items.filter((item) => !filter || item.group === filter).slice(0, 12)
+  return <div className="catalog-picker"><div className="catalog-filters"><button className={!filter ? 'active' : ''} onClick={() => onFilter('')}>全部</button>{catalog.groups.slice(0, 5).map((group) => <button className={filter === group ? 'active' : ''} key={group} onClick={() => onFilter(group)}>{group}</button>)}</div><div className="catalog-grid">{items.map((item) => <button className={selectedId === item.id ? 'catalog-item selected' : 'catalog-item'} key={item.id} onClick={() => onSelect(item)} title={item.title || item.id}><img src={item.thumbnailUrl} alt={item.title || item.id} /><span>{item.title || item.id}</span></button>)}</div></div>
 }
 
 function WorksView({ works, images }) {

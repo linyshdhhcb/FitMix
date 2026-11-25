@@ -1,5 +1,6 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 const SESSION_KEY = 'fitmix.auth.session'
+let refreshPromise = null
 
 export function readSession() {
   try {
@@ -43,6 +44,13 @@ async function refreshSession(session) {
   return next
 }
 
+function refreshSessionOnce(session) {
+  if (!refreshPromise) {
+    refreshPromise = refreshSession(session).finally(() => { refreshPromise = null })
+  }
+  return refreshPromise
+}
+
 export async function apiFetch(path, options = {}, retry = true) {
   const session = readSession()
   const headers = new Headers(options.headers || {})
@@ -56,7 +64,7 @@ export async function apiFetch(path, options = {}, retry = true) {
 
   if (response.status === 401 && retry && session) {
     try {
-      await refreshSession(session)
+      await refreshSessionOnce(session)
       return apiFetch(path, options, false)
     } catch {
       clearSession()
@@ -105,6 +113,8 @@ export const createWork = (formData) => apiFetch('/api/v1/works', {
   method: 'POST',
   body: formData,
 })
+
+export const getMaterialCatalog = (slot, adult = false) => apiFetch(`/api/v1/material-catalogs/${slot}?adult=${adult}`)
 
 export async function fetchProtectedImage(url) {
   const session = readSession()
