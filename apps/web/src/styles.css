@@ -1,10 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap');
 
-:root { font-family: 'Manrope', 'Microsoft YaHei', sans-serif; color: #e9f2f5; background: #092e4d; font-synthesis: none; text-rendering: optimizeLegibility; }
+:root { --radius-control: 10px; --radius-card: 14px; --radius-panel: 16px; font-family: 'Manrope', 'Microsoft YaHei', sans-serif; color: #e9f2f5; background: #092e4d; font-synthesis: none; text-rendering: optimizeLegibility; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: #092e4d; }
 button, input { font: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; border-radius: var(--radius-control); }
 button:disabled { cursor: not-allowed; opacity: .54; }
 .app-shell { min-height: 100vh; background: radial-gradient(circle at 72% 12%, rgba(37,105,143,.28), transparent 34%), #092e4d; }
 .topbar { height: 68px; border-bottom: 1px solid rgba(128,180,204,.25); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; font: 500 11px 'IBM Plex Mono', monospace; letter-spacing: .12em; }
@@ -248,3 +248,34 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
   .work-detail-image, .work-detail-image img { max-height: 45vh; }
   .work-detail-section dl > div { grid-template-columns: 100px minmax(0, 1fr); }
 }
+
+/* Keep bordered surfaces and controls consistently rounded across views. */
+.slot-card,
+.canvas-wrap,
+.wardrobe-card,
+.wardrobe-empty,
+.empty-state { border-radius: var(--radius-card); }
+.canvas-wrap::before { border-radius: calc(var(--radius-card) - 4px); }
+.wardrobe-card { overflow: hidden; }
+.slot-thumb,
+.wardrobe-pick,
+.catalog-item,
+.work-reference-image,
+.slot-preview-media,
+.target-index,
+.target img { border-radius: 8px; }
+.catalog-item { overflow: hidden; }
+.slot-thumb { display: block; }
+.prompt-field textarea,
+.auth-card input,
+.catalog-toolbar input { border-radius: var(--radius-control); }
+.catalog-filters button { border-radius: 999px; }
+.drop-icon { border-radius: 50%; }
+.image-overlay button,
+.wardrobe-image span { border-radius: 999px; }
+.toast { border-radius: 12px; }
+.icon-button { border-radius: var(--radius-control); }
+.source-card { border-radius: 12px; }
+.source-panel { border-radius: var(--radius-panel) 0 0 var(--radius-panel); }
+.brand-code,
+.auth-mark span { border-radius: 6px; }
