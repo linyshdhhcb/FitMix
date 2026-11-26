@@ -200,7 +200,13 @@ function Studio({ session, onLogout }) {
     const form = new FormData()
     form.append('prompt', prompt)
     for (const [role, value] of Object.entries(slots)) {
-      if (value?.catalogId) form.append(`${role}Id`, value.catalogId)
+      if (value?.originalUrl) {
+        const response = await fetch(value.originalUrl)
+        if (!response.ok) throw new Error(`无法读取本地${role}素材`)
+        const blob = await response.blob()
+        form.append(role.toLowerCase(), blob, value.filename || `${role.toLowerCase()}.png`)
+      }
+      else if (value?.catalogId) form.append(`${role}Id`, value.catalogId)
       else if (value instanceof File) form.append(role.toLowerCase(), value)
       else if (value instanceof Blob) form.append(role.toLowerCase(), value, `${role.toLowerCase()}.png`)
       else if (value?.file instanceof File) form.append(role.toLowerCase(), value.file)
@@ -310,8 +316,11 @@ function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources, onStage
   }
 
   function chooseCatalog(role, item) {
-    setSlots((current) => ({ ...current, [role.toLowerCase()]: { catalogId: item.id, title: item.title || item.id, thumbnailUrl: item.thumbnailUrl } }))
-    if (item.thumbnailUrl) onStageImage(item.thumbnailUrl)
+    const materialKind = role.toLowerCase() === 'garment' ? 'costume' : role.toLowerCase()
+    const thumbnailUrl = localMaterialUrl(materialKind, 'covers', item.thumbnailUrl) || item.thumbnailUrl
+    const originalUrl = localMaterialUrl(materialKind, 'originals', item.fullUrl)
+    setSlots((current) => ({ ...current, [role.toLowerCase()]: { catalogId: item.id, title: item.title || item.id, thumbnailUrl, originalUrl, filename: originalUrl?.split('/').pop() } }))
+    if (thumbnailUrl) onStageImage(thumbnailUrl)
     setActivePicker(null)
   }
 
@@ -343,7 +352,13 @@ function CatalogGrid({ role, catalog, filter, selectedId, onFilter, onSelect }) 
   useEffect(() => { setLimit(60) }, [filter, query, role])
   const filtered = catalog.items.filter((item) => (!filter || item.group === filter) && (!query || `${item.id} ${item.title || ''} ${item.group || ''} ${item.set || ''}`.toLowerCase().includes(query.trim().toLowerCase())))
   const items = filtered.slice(0, limit)
-  return <div className="catalog-picker"><div className="catalog-toolbar"><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称、编号或分类" aria-label="搜索图库" /><span>{filtered.length} 项</span></div><div className="catalog-filters"><button className={!filter ? 'active' : ''} onClick={() => onFilter('')}>全部</button>{catalog.groups.map((group) => <button className={filter === group ? 'active' : ''} key={group} onClick={() => onFilter(group)}>{group}</button>)}</div><div className="catalog-grid">{items.map((item) => <button className={selectedId === item.id ? 'catalog-item selected' : 'catalog-item'} key={item.id} onClick={() => onSelect(item)} title={item.title || item.id}><img loading="lazy" src={item.thumbnailUrl} alt={item.title || item.id} /><span>{item.title || item.id}</span></button>)}</div>{items.length < filtered.length && <button className="catalog-load-more" onClick={() => setLimit((current) => current + 60)}>加载更多（{items.length}/{filtered.length}）</button>}</div>
+  return <div className="catalog-picker"><div className="catalog-toolbar"><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称、编号或分类" aria-label="搜索图库" /><span>{filtered.length} 项</span></div><div className="catalog-filters"><button className={!filter ? 'active' : ''} onClick={() => onFilter('')}>全部</button>{catalog.groups.map((group) => <button className={filter === group ? 'active' : ''} key={group} onClick={() => onFilter(group)}>{group}</button>)}</div><div className="catalog-grid">{items.map((item) => { const kind = role === 'GARMENT' ? 'costume' : role.toLowerCase(); const localThumb = ['pose', 'costume'].includes(kind) ? localMaterialUrl(kind, 'covers', item.thumbnailUrl) : null; return <button className={selectedId === item.id ? 'catalog-item selected' : 'catalog-item'} key={item.id} onClick={() => onSelect(item)} title={item.title || item.id}><img loading="lazy" src={localThumb || item.thumbnailUrl} onError={(event) => { if (localThumb) event.currentTarget.src = item.thumbnailUrl }} alt={item.title || item.id} /><span>{item.title || item.id}</span></button> })}</div>{items.length < filtered.length && <button className="catalog-load-more" onClick={() => setLimit((current) => current + 60)}>加载更多（{items.length}/{filtered.length}）</button>}</div>
+}
+
+function localMaterialUrl(kind, folder, sourceUrl) {
+  if (!sourceUrl) return null
+  const filename = new URL(sourceUrl).pathname.split('/').pop()
+  return `/materials/${kind}/${folder}/${filename}`
 }
 
 function WorksView({ works, images }) {
