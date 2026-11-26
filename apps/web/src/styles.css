@@ -181,6 +181,14 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .material-picker .catalog-picker { margin-top: 0; padding-top: 0; border-top: 0; }
 .material-picker .catalog-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); max-height: none; overflow: visible; }
 .material-picker .picker-wardrobe-grid { margin-bottom: 18px; }
+.catalog-toolbar { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.catalog-toolbar input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #47748f; border-radius: 8px; outline: 0; color: #f4f5f3; background: #0c2740; }
+.catalog-toolbar input:focus { border-color: #d8ef63; }
+.catalog-toolbar span { flex: 0 0 auto; color: #b1c6d1; font: 11px 'IBM Plex Mono', monospace; }
+.material-picker .catalog-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.catalog-load-more { display: block; margin: 18px auto 2px; padding: 10px 18px; border: 1px solid #47748f; border-radius: 999px; color: #d8ef63; background: #0c2740; }
+.catalog-load-more:hover { border-color: #d8ef63; }
+@media (max-width: 560px) { .material-picker .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .app-view-studio .studio-main { padding-top: 176px; }
   .app-view-studio .studio-layout { width: auto; margin: 0 14px 30px 94px; }
