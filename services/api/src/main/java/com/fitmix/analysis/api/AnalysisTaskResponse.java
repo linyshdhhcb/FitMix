@@ -9,6 +9,9 @@ import java.util.UUID;
 public record AnalysisTaskResponse(
         UUID id,
         String sourceFilename,
+        String sourceUrl,
+        String mediaType,
+        long sizeBytes,
         AnalysisTaskStatus status,
         List<AnalysisResultResponse> results,
         Instant createdAt,

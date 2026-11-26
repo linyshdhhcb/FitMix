@@ -99,7 +99,8 @@ public class ApiExceptionHandler {
                 .body(error("MATERIAL_CATALOG_UNAVAILABLE", exception.getMessage()));
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ExceptionHandler({MethodArgumentNotValidException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class})
     ResponseEntity<ApiError> handleValidationFailure() {
         return ResponseEntity.badRequest()
                 .body(error("INVALID_REQUEST", "请求参数不正确"));

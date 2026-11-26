@@ -7,6 +7,8 @@ import com.fitmix.analysis.domain.AnalysisResult;
 import com.fitmix.analysis.domain.AnalysisResultStatus;
 import com.fitmix.analysis.domain.AnalysisResultType;
 import com.fitmix.analysis.domain.AnalysisTask;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,6 +38,19 @@ public class AnalysisTaskController {
 
     public AnalysisTaskController(AnalysisTaskService taskService) {
         this.taskService = taskService;
+    }
+
+    @GetMapping
+    public AnalysisHistoryResponse history(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "12") @Min(1) @Max(50) int size
+    ) {
+        List<AnalysisTask> tasks = taskService.history(userId(jwt), size + 1, (long) page * size);
+        return new AnalysisHistoryResponse(tasks.stream().limit(size)
+                .map(task -> new AnalysisHistoryResponse.Entry(
+                        task.id(), task.sourceFilename(), task.status(), task.createdAt()))
+                .toList(), tasks.size() > size);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -63,13 +79,21 @@ public class AnalysisTaskController {
         return toResponse(taskService.get(userId, taskId), taskService.results(userId, taskId));
     }
 
+    @GetMapping("/{taskId}/source/image")
+    public ResponseEntity<byte[]> sourceImage(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID taskId) {
+        return imageResponse(taskService.sourceImage(userId(jwt), taskId));
+    }
+
     @GetMapping("/{taskId}/results/{type}/image")
     public ResponseEntity<byte[]> image(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID taskId,
             @PathVariable AnalysisResultType type
     ) {
-        AnalysisImage image = taskService.resultImage(userId(jwt), taskId, type);
+        return imageResponse(taskService.resultImage(userId(jwt), taskId, type));
+    }
+
+    private ResponseEntity<byte[]> imageResponse(AnalysisImage image) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(image.mediaType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
@@ -81,7 +105,8 @@ public class AnalysisTaskController {
 
     private AnalysisTaskResponse toResponse(AnalysisTask task, List<AnalysisResult> results) {
         return new AnalysisTaskResponse(
-                task.id(), task.sourceFilename(), task.status(),
+                task.id(), task.sourceFilename(), "/api/v1/analysis-tasks/%s/source/image".formatted(task.id()),
+                task.mediaType(), task.sizeBytes(), task.status(),
                 results.stream().map(result -> new AnalysisResultResponse(
                         result.type(), result.status(),
                         result.status() == AnalysisResultStatus.COMPLETED

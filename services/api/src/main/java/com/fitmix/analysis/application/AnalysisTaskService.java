@@ -102,9 +102,17 @@ public class AnalysisTaskService {
         return store.findResults(taskId);
     }
 
-    public AnalysisImage resultImage(UUID userId, UUID taskId, AnalysisResultType type) {
+    public List<AnalysisTask> history(UUID userId, int limit, long offset) {
+        return store.findByUserId(userId, limit, offset);
+    }
+
+    public AnalysisImage sourceImage(UUID userId, UUID taskId) {
         AnalysisTask task = get(userId, taskId);
-        AnalysisResult result = store.findResults(taskId).stream()
+        return new AnalysisImage(objectStorage.get(task.sourceObjectKey()), task.mediaType(), task.sourceFilename());
+    }
+
+    public AnalysisImage resultImage(UUID userId, UUID taskId, AnalysisResultType type) {
+        AnalysisResult result = results(userId, taskId).stream()
                 .filter(candidate -> candidate.type() == type)
                 .filter(candidate -> candidate.status() == AnalysisResultStatus.COMPLETED)
                 .findFirst()
@@ -117,7 +125,7 @@ public class AnalysisTaskService {
     }
 
     private void validate(String mediaType, long size) {
-        if (!EXTENSIONS.containsKey(mediaType)) {
+        if (mediaType == null || !EXTENSIONS.containsKey(mediaType)) {
             throw new InvalidAnalysisImageException("只支持 JPEG、PNG 或 WebP 图片");
         }
         if (size <= 0 || size > storageProperties.maxUploadBytes()) {
@@ -130,7 +138,7 @@ public class AnalysisTaskService {
             return "analysis-source";
         }
         String normalized = filename.replace('\\', '/');
-        normalized = normalized.substring(normalized.lastIndexOf('/') + 1).trim();
+        normalized = normalized.substring(normalized.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "_").trim();
         if (normalized.isBlank()) {
             return "analysis-source";
         }

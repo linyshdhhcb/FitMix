@@ -1,5 +1,14 @@
 package com.fitmix;
 
+import com.fitmix.analysis.application.AnalysisTaskNotFoundException;
+import com.fitmix.analysis.application.AnalysisTaskService;
+import com.fitmix.analysis.application.AnalysisTaskStore;
+import com.fitmix.analysis.domain.AnalysisResult;
+import com.fitmix.analysis.domain.AnalysisResultStatus;
+import com.fitmix.analysis.domain.AnalysisResultType;
+import com.fitmix.analysis.domain.AnalysisTask;
+import com.fitmix.analysis.domain.AnalysisTaskStatus;
+import com.fitmix.storage.application.ObjectStoragePort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,8 +22,15 @@ import com.fitmix.auth.application.AccessTokenService;
 import com.fitmix.auth.domain.ChallengeStatus;
 import com.fitmix.auth.domain.EmailLoginChallenge;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.ByteArrayInputStream;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -38,35 +54,80 @@ class FitMixApiApplicationTests {
     @Autowired
     private JwtDecoder jwtDecoder;
 
+    @Autowired
+    private AnalysisTaskStore analysisTaskStore;
+
+    @Autowired
+    private AnalysisTaskService analysisTaskService;
+
+    @Autowired
+    private ObjectStoragePort objectStorage;
+
+    @Test
+    @Transactional
+    void historyRestoresPersistedSourceAndResultsOnlyForTheirOwner() {
+        Instant now = Instant.now();
+        var owner = userAccountStore.findOrCreateByEmail("analysis-owner@fitmix.test", now);
+        var other = userAccountStore.findOrCreateByEmail("analysis-other@fitmix.test", now);
+        UUID taskId = UUID.randomUUID();
+        String prefix = "test/analysis/" + taskId;
+        String sourceKey = prefix + "/source.png";
+        String resultKey = prefix + "/pose.png";
+        byte[] source = {1, 2};
+        byte[] result = {3, 4};
+        objectStorage.put(sourceKey, new ByteArrayInputStream(source), source.length, "image/png");
+        try {
+            objectStorage.put(resultKey, new ByteArrayInputStream(result), result.length, "image/png");
+            analysisTaskStore.create(
+                    new AnalysisTask(taskId, owner.id(), sourceKey, "photo.png", "image/png",
+                            source.length, AnalysisTaskStatus.COMPLETED, now, now),
+                    List.of(new AnalysisResult(UUID.randomUUID(), taskId, AnalysisResultType.POSE,
+                            AnalysisResultStatus.COMPLETED, resultKey, null, 1, now, now))
+            );
+
+            assertThat(analysisTaskService.history(owner.id(), 12, 0)).extracting(AnalysisTask::id)
+                    .containsExactly(taskId);
+            assertThat(analysisTaskService.history(other.id(), 12, 0)).isEmpty();
+            assertThat(analysisTaskService.sourceImage(owner.id(), taskId).content()).containsExactly(source);
+            assertThat(analysisTaskService.resultImage(owner.id(), taskId, AnalysisResultType.POSE).content())
+                    .containsExactly(result);
+            assertThatThrownBy(() -> analysisTaskService.sourceImage(other.id(), taskId))
+                    .isInstanceOf(AnalysisTaskNotFoundException.class);
+        } finally {
+            objectStorage.delete(sourceKey);
+            objectStorage.delete(resultKey);
+        }
+    }
+
     @Test
     void contextLoads() {
         Integer tableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'email_login_challenge'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'email_login_challenge'",
                 Integer.class
         );
         assertThat(tableCount).isEqualTo(1);
         Integer userTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'app_user'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'app_user'",
                 Integer.class
         );
         assertThat(userTableCount).isEqualTo(1);
         Integer sessionTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'auth_session'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'auth_session'",
                 Integer.class
         );
         assertThat(sessionTableCount).isEqualTo(1);
         Integer wardrobeTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'wardrobe_item'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'wardrobe_item'",
                 Integer.class
         );
         assertThat(wardrobeTableCount).isEqualTo(1);
         Integer analysisTaskTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'analysis_task'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'analysis_task'",
                 Integer.class
         );
         assertThat(analysisTaskTableCount).isEqualTo(1);
         Integer analysisResultTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'analysis_result'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'analysis_result'",
                 Integer.class
         );
         assertThat(analysisResultTableCount).isEqualTo(1);

@@ -17,6 +17,8 @@ public interface AnalysisTaskStore {
 
     Optional<AnalysisTask> findByIdAndUserId(UUID taskId, UUID userId);
 
+    List<AnalysisTask> findByUserId(UUID userId, int limit, long offset);
+
     List<AnalysisResult> findResults(UUID taskId);
 
     boolean markProcessing(UUID taskId, Instant now);

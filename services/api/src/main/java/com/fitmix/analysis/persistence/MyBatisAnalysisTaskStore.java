@@ -40,6 +40,11 @@ public class MyBatisAnalysisTaskStore implements AnalysisTaskStore {
     }
 
     @Override
+    public List<AnalysisTask> findByUserId(UUID userId, int limit, long offset) {
+        return taskMapper.findByUserId(userId, limit, offset).stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public List<AnalysisResult> findResults(UUID taskId) {
         return resultMapper.findByTaskId(taskId).stream().map(this::toDomain).toList();
     }

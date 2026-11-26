@@ -146,6 +146,12 @@ class AnalysisTaskWorkerTests {
         }
 
         @Override
+        public List<AnalysisTask> findByUserId(UUID userId, int limit, long offset) {
+            return Optional.ofNullable(task).filter(candidate -> candidate.userId().equals(userId))
+                    .stream().skip(offset).limit(limit).toList();
+        }
+
+        @Override
         public List<AnalysisResult> findResults(UUID taskId) {
             return List.copyOf(results);
         }
