@@ -21,11 +21,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,7 +41,7 @@ class AnalysisTaskWorkerTests {
     private final FakeImageGenerationPort imageGeneration = new FakeImageGenerationPort();
     private final InMemoryObjectStorage objectStorage = new InMemoryObjectStorage();
     private final AnalysisTaskWorker worker = new AnalysisTaskWorker(
-            store, imageGeneration, objectStorage, Clock.fixed(NOW, ZoneOffset.UTC)
+            store, imageGeneration, objectStorage, Clock.fixed(NOW, ZoneOffset.UTC), Runnable::run
     );
 
     @BeforeEach
@@ -55,6 +59,22 @@ class AnalysisTaskWorkerTests {
             ));
         }
         store.create(task, results);
+    }
+
+    @Test
+    void startsAllThreeProviderRequestsBeforeAnyCanFinish() {
+        imageGeneration.started = new CountDownLatch(3);
+        try (var executor = Executors.newFixedThreadPool(3)) {
+            var parallelWorker = new AnalysisTaskWorker(
+                    store, imageGeneration, objectStorage, Clock.fixed(NOW, ZoneOffset.UTC), executor);
+            parallelWorker.process(store.task.id());
+        }
+
+        assertEquals(AnalysisTaskStatus.COMPLETED, store.task.status());
+        assertEquals(3, objectStorage.objects.size());
+        assertTrue(imageGeneration.commands.stream()
+                .filter(command -> command.purpose() != GenerationPurpose.ANALYSIS_BACKGROUND)
+                .allMatch(command -> command.size().equals("1024x1536")));
     }
 
     @Test
@@ -86,12 +106,24 @@ class AnalysisTaskWorkerTests {
     }
 
     private static final class FakeImageGenerationPort implements ImageGenerationPort {
-        private final List<GenerationCommand> commands = new ArrayList<>();
+        private final List<GenerationCommand> commands = new CopyOnWriteArrayList<>();
         private GenerationPurpose failedPurpose;
+        private CountDownLatch started;
 
         @Override
         public GenerationResult generate(GenerationCommand command) {
             commands.add(command);
+            if (started != null) {
+                started.countDown();
+                try {
+                    if (!started.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Provider requests did not overlap");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(exception);
+                }
+            }
             if (command.purpose() == failedPurpose) {
                 throw new IllegalStateException("provider unavailable");
             }
@@ -102,7 +134,7 @@ class AnalysisTaskWorkerTests {
     }
 
     private static final class InMemoryObjectStorage implements ObjectStoragePort {
-        private final Map<String, byte[]> objects = new HashMap<>();
+        private final Map<String, byte[]> objects = new ConcurrentHashMap<>();
 
         @Override
         public StoredObject put(String key, InputStream content, long contentLength, String mediaType) {
@@ -202,7 +234,7 @@ class AnalysisTaskWorkerTests {
             );
         }
 
-        private void update(
+        private synchronized void update(
                 AnalysisResultType type,
                 java.util.function.UnaryOperator<AnalysisResult> operation
         ) {

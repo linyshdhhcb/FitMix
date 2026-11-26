@@ -16,15 +16,19 @@ import com.fitmix.provider.domain.ReferenceImageRole;
 import com.fitmix.storage.application.ObjectStoragePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 @Service
 public class AnalysisTaskWorker {
@@ -32,28 +36,45 @@ public class AnalysisTaskWorker {
 
     private static final Map<AnalysisResultType, String> PROMPTS = Map.of(
             AnalysisResultType.GARMENT,
-            "Extract only the person's complete clothing as a clean product asset. Remove the person and background. Preserve garment colors, material and details.",
+            """
+            Produce one vertical studio product photo in the style of a ghost-mannequin outfit catalog.
+            Arrange the visible garments, shoes and worn accessories together as one centered outfit,
+            front-facing, with clear margins. Preserve colors, fabric, silhouette, pattern and layering.
+            Replace the original scene with a smooth light gray studio background and a subtle grounding
+            shadow. No visible person, skin, hair, face, mannequin, stand, hanger, flat lay, labels or
+            collage. Do not invent shoes or clothing that is not visible in the reference.
+            """,
             AnalysisResultType.BACKGROUND,
             "Reconstruct only the background behind the person. Remove the person and clothing, filling occluded regions naturally. Do not add text.",
             AnalysisResultType.POSE,
-            "Create a clean visual pose reference from the person. Preserve body posture and framing while removing identity-specific facial details and clothing details."
+            """
+            Produce one vertical artist's pose sheet. Trace the subject's action, camera angle, perspective,
+            foreshortening, crop, head direction, hand gestures and visible joints. Draw a single anonymous
+            articulated artist's mannequin in thin black construction lines on pure white: blank oval head
+            with simple guide lines, simplified torso and limbs, and clearly defined joint circles. Keep the
+            original pose even if limbs are outside the frame. No photographs, identifiable face, hair,
+            clothing details, colors, shading, scenery, props, text or skeleton keypoint overlays.
+            """
     );
 
     private final AnalysisTaskStore store;
     private final ImageGenerationPort imageGeneration;
     private final ObjectStoragePort objectStorage;
     private final Clock clock;
+    private final Executor resultExecutor;
 
     public AnalysisTaskWorker(
             AnalysisTaskStore store,
             ImageGenerationPort imageGeneration,
             ObjectStoragePort objectStorage,
-            Clock clock
+            Clock clock,
+            @Qualifier("analysisResultExecutor") Executor resultExecutor
     ) {
         this.store = store;
         this.imageGeneration = imageGeneration;
         this.objectStorage = objectStorage;
         this.clock = clock;
+        this.resultExecutor = resultExecutor;
     }
 
     public void process(UUID taskId) {
@@ -64,15 +85,16 @@ public class AnalysisTaskWorker {
         }
         log.info("Analysis task {} started for user {}", taskId, task.userId());
 
-        for (AnalysisResultType type : AnalysisResultType.values()) {
-            processResult(task, type);
-        }
+        CompletableFuture<?>[] jobs = Arrays.stream(AnalysisResultType.values())
+                .map(type -> CompletableFuture.runAsync(() -> processResult(task, type), resultExecutor))
+                .toArray(CompletableFuture[]::new);
+        CompletableFuture.allOf(jobs).join();
 
         List<AnalysisResult> results = store.findResults(taskId);
         long completed = results.stream()
                 .filter(result -> result.status() == AnalysisResultStatus.COMPLETED)
                 .count();
-        AnalysisTaskStatus status = completed == results.size()
+        AnalysisTaskStatus status = completed == AnalysisResultType.values().length
                 ? AnalysisTaskStatus.COMPLETED
                 : completed > 0 ? AnalysisTaskStatus.PARTIAL_SUCCESS : AnalysisTaskStatus.FAILED;
         store.updateTaskStatus(taskId, status, clock.instant());
@@ -110,11 +132,9 @@ public class AnalysisTaskWorker {
                         task.sourceObjectKey(), task.mediaType(), ReferenceImageRole.SOURCE
                 )),
                 1,
-                "1024x1024",
+                type == AnalysisResultType.BACKGROUND ? "1024x1024" : "1024x1536",
                 "high",
-                type == AnalysisResultType.GARMENT
-                        ? GenerationBackground.TRANSPARENT
-                        : GenerationBackground.OPAQUE,
+                GenerationBackground.OPAQUE,
                 null,
                 null,
                 task.id() + ":" + type.name().toLowerCase(Locale.ROOT)
