@@ -40,6 +40,10 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 .top-status b { color: #d8ef63; font-weight: 500; }
 .profile-exit { margin-left: 20px; border: 0; color: #b1c6d1; background: transparent; font: 11px 'IBM Plex Mono', monospace; }
 .profile-exit:hover { color: #d8ef63; }
+.language-select { min-height: 34px; padding: 0 27px 0 10px; border: 1px solid #47748f; border-radius: 999px; color: #dce9eb; background: #0c2740; font: 11px 'IBM Plex Mono', monospace; letter-spacing: 0; }
+.language-select option { color: #e9f2f5; background: #0c2740; }
+.top-language { margin-left: 12px; }
+.auth-language { position: absolute; z-index: 2; top: 28px; right: 32px; }
 .workspace, .view-layer { position: absolute; inset: 0; display: block; min-height: 100vh; }
 .rail { position: absolute; z-index: 3; top: 224px; left: 58px; bottom: 32px; width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding: 0; border: 0; }
 .rail-button { width: 44px; height: 44px; min-height: 44px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #47748f; border-radius: 50%; color: #b1c6d1; background: #101d2acc; font: 13px 'IBM Plex Mono', monospace; }
@@ -103,7 +107,8 @@ button:disabled { cursor: not-allowed; opacity: .54; }
   .topbar { height: 138px; padding: 26px 22px 0; gap: 18px; }
   .top-nav { gap: 16px; margin-left: 0; }
   .top-nav button { font-size: 13px; }
-  .top-status { display: none; }
+  .top-status { position: absolute; top: 22px; right: 22px; margin: 0; }
+  .top-status > :not(.top-language) { display: none; }
   .rail { top: 176px; left: 20px; }
   .left-copy, .studio-main > .page-heading { top: 210px; left: 94px; width: 42vw; }
   .analysis-actions { left: 94px; bottom: 20px; }
@@ -120,6 +125,7 @@ button:disabled { cursor: not-allowed; opacity: .54; }
 }
 @media (max-width: 560px) {
   .topbar { height: 104px; padding: 20px 16px 0; align-items: flex-start; flex-wrap: wrap; }
+  .top-status { top: 16px; right: 16px; }
   .brand { font-size: 21px; }
   .top-nav { order: 3; width: 100%; justify-content: space-between; gap: 8px; }
   .top-nav button { min-height: 30px; padding-bottom: 7px; font-size: 12px; }

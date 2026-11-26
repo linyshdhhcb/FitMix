@@ -1,3 +1,5 @@
+import { translate } from './i18n'
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 const SESSION_KEY = 'fitmix.auth.session'
 let refreshPromise = null
@@ -37,7 +39,7 @@ async function refreshSession(session) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   })
-  if (!response.ok) throw new Error('登录已过期，请重新登录')
+  if (!response.ok) throw new Error(translate('api.sessionExpired'))
   const data = await parseResponse(response)
   const next = { ...session, ...data }
   saveSession(next)
@@ -74,7 +76,7 @@ export async function apiFetch(path, options = {}, retry = true) {
 
   if (!response.ok) {
     const error = await parseResponse(response)
-    throw new Error(error?.message || error?.code || `请求失败 (${response.status})`)
+    throw new Error(error?.message || error?.code || translate('api.requestFailed', undefined, { status: response.status }))
   }
   return parseResponse(response)
 }
@@ -122,7 +124,7 @@ export async function fetchProtectedImage(url) {
     credentials: 'include',
     headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
   })
-  if (!response.ok) throw new Error('结果图片暂时无法加载')
+  if (!response.ok) throw new Error(translate('api.imageUnavailable'))
   return URL.createObjectURL(await response.blob())
 }
 
