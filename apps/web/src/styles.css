@@ -279,3 +279,4 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
 .source-panel { border-radius: var(--radius-panel) 0 0 var(--radius-panel); }
 .brand-code,
 .auth-mark span { border-radius: 6px; }
+.inspector { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
