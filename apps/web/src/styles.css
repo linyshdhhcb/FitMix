@@ -279,4 +279,39 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
 .source-panel { border-radius: var(--radius-panel) 0 0 var(--radius-panel); }
 .brand-code,
 .auth-mark span { border-radius: 6px; }
-.inspector { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Let image analysis grow with its content; the document owns vertical scrolling. */
+.app-view-analysis { min-height: 100vh; overflow: visible; }
+.app-view-analysis .stage { position: fixed; height: 100dvh; }
+.app-view-analysis .workspace,
+.app-view-analysis .view-layer { position: relative; inset: auto; min-height: 100vh; }
+.app-view-analysis .view-layer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(30vw, 390px));
+  align-items: start;
+  gap: 28px;
+  padding-right: 58px;
+}
+.app-view-analysis .analysis-view { position: relative; inset: auto; min-width: 0; min-height: 100vh; }
+.app-view-analysis .inspector {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  max-height: none;
+  margin: 208px 0 30px;
+  overflow: visible;
+}
+.app-view-analysis .inspector .source-card { display: grid; }
+
+@media (max-width: 900px) {
+  .app-view-analysis .view-layer { grid-template-columns: minmax(0, 1fr); gap: 0; padding-right: 14px; }
+  .app-view-analysis .analysis-view { min-height: max(100dvh, 620px); }
+  .app-view-analysis .inspector { grid-column: 1; margin: 0 0 30px 94px; }
+  .app-view-analysis .analysis-actions { left: 94px; bottom: 24px; }
+}
+@media (max-width: 560px) {
+  .app-view-analysis .analysis-view { min-height: max(100dvh, 640px); }
+  .app-view-analysis .inspector { margin-left: 72px; }
+  .app-view-analysis .analysis-actions { right: 14px; bottom: 24px; left: 72px; }
+}
