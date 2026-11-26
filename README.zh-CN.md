@@ -29,7 +29,7 @@
 | 本地素材图库 | 已实现 | 人脸、服装和姿势从仓库本地读取；背景可上传 |
 | 造型工作台 | 已实现 | 选择素材并提交给图片模型组合生成 |
 | 拍照存衣 | 基础流程已实现 | 上传服装照片到个人衣橱 |
-| 图片解析 | 已实现 | 异步生成服装、背景和姿势参考图 |
+| 图片解析 | 已实现 | 并行生成服装、姿势和背景参考图，可从解析记录重新打开原图与结果 |
 | 作品 | 已实现 | 点击作品查看参考图片、Prompt、模型厂商与模型、生成图片信息 |
 | 多语言 | 已实现 | 英语、简体中文、繁体中文和日语 |
 
@@ -143,7 +143,7 @@ npm run build
 | 邮箱验证码与验证 | `POST /api/v1/auth/email/code`、`POST /api/v1/auth/email/verify` |
 | 刷新会话与退出 | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | 衣橱 | `/api/v1/wardrobe/items` |
-| 图片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks/{taskId}` |
+| 图片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}` |
 | 作品与生成详情 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## 项目结构

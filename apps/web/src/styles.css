@@ -302,16 +302,58 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
   margin: 208px 0 30px;
   overflow: visible;
 }
-.app-view-analysis .inspector .source-card { display: grid; }
+.app-view-analysis .inspector { scroll-margin-top: 24px; }
+.analysis-source, .analysis-results { display: grid; gap: 12px; margin-top: 16px; }
+.analysis-source { padding: 10px; border: 1px solid #47748f; border-radius: 12px; background: #0c2740; }
+.analysis-source-meta { display: grid; gap: 4px; min-width: 0; padding: 0 2px 2px; overflow-wrap: anywhere; }
+.analysis-source-meta small, .analysis-result-header p, .analysis-preview-loading { color: #b1c6d1; font-size: 12px; }
+.analysis-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.analysis-panel-actions .primary-button { flex-basis: 100%; }
+.analysis-panel-actions .quiet-button { flex: 1 1 auto; }
+.analysis-result { min-width: 0; padding: 12px; border: 1px solid #47748f; border-radius: 12px; background: #194a6d; }
+.analysis-result-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.analysis-result-header h3, .analysis-result-header p { margin: 0; }
+.analysis-result-header h3 { font-size: 15px; }
+.analysis-result-header .state { text-align: end; }
+.analysis-result .analysis-preview, .analysis-result .quiet-button { margin-top: 10px; }
+.analysis-preview { display: block; width: 100%; border: 1px solid #47748f; padding: 0; overflow: hidden; background: #0a2439; }
+.analysis-preview img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: contain; }
+.analysis-preview-dialog {
+  width: min(900px, calc(100% - 24px)); border: 1px solid #5a8eaa; border-radius: var(--radius-panel);
+  color: #eaf4f4; background: #123f63; padding: 14px; overflow: visible;
+}
+.analysis-preview-dialog::backdrop { background: #010d19dc; }
+.analysis-preview-dialog header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.analysis-preview-dialog header strong { flex: 1; }
+.analysis-preview-dialog header a { text-decoration: none; }
+.analysis-preview-dialog > img { display: block; width: 100%; max-height: 76dvh; object-fit: contain; border-radius: 8px; background: #0a2439; }
+.analysis-history {
+  grid-column: 1 / -1; min-width: 0; margin: 0 0 32px 216px; padding: 20px;
+  border: 1px solid #5a8eaa; border-radius: var(--radius-panel); background: #123f63;
+}
+.analysis-history h2 { margin: 0 0 12px; font-size: 22px; }
+.analysis-history ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.analysis-history-entry {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px 16px; align-items: center;
+  width: 100%; padding: 12px; border: 1px solid #47748f; color: inherit; background: #0c2740; text-align: start;
+}
+.analysis-history-entry:is(:hover, [aria-current]) { border-color: #d8ef63; }
+.analysis-history-entry strong { overflow-wrap: anywhere; }
+.analysis-history-entry time { color: #b1c6d1; font-size: 12px; }
+.analysis-history-entry > span { color: #d8ef63; font-size: 12px; text-align: end; }
+.analysis-history-pages { display: flex; gap: 8px; margin-top: 12px; }
 
 @media (max-width: 900px) {
   .app-view-analysis .view-layer { grid-template-columns: minmax(0, 1fr); gap: 0; padding-right: 14px; }
-  .app-view-analysis .analysis-view { min-height: max(100dvh, 620px); }
-  .app-view-analysis .inspector { grid-column: 1; margin: 0 0 30px 94px; }
-  .app-view-analysis .analysis-actions { left: 94px; bottom: 24px; }
+  .app-view-analysis .analysis-view { min-height: 0; margin: 176px 0 24px 94px; }
+  .app-view-analysis .left-copy { position: relative; inset: auto; width: auto; }
+  .app-view-analysis .inspector { grid-column: 1; margin: 0 0 20px 94px; }
+  .analysis-history { margin-left: 94px; }
 }
 @media (max-width: 560px) {
-  .app-view-analysis .analysis-view { min-height: max(100dvh, 640px); }
-  .app-view-analysis .inspector { margin-left: 72px; }
-  .app-view-analysis .analysis-actions { right: 14px; bottom: 24px; left: 72px; }
+  .app-view-analysis .analysis-view { margin: 122px 0 20px 72px; }
+  .app-view-analysis .inspector, .analysis-history { margin-left: 72px; }
+  .analysis-history { padding: 14px; }
+  .analysis-history-entry { grid-template-columns: minmax(0, 1fr) auto; }
+  .analysis-history-entry strong { grid-column: 1 / -1; }
 }

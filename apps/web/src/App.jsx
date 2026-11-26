@@ -5,6 +5,7 @@ import {
   createAnalysisTask,
   fetchProtectedImage,
   getAnalysisTask,
+  listAnalysisTasks,
   listWardrobe,
   listWorks,
   logout,
@@ -105,7 +106,11 @@ function Studio({ session, onLogout }) {
   const [previewUrl, setPreviewUrl] = useState('')
   const [stageImage, setStageImage] = useState(fallbackStage)
   const [task, setTask] = useState(null)
-  const [resultImages, setResultImages] = useState({})
+  const [analysisSubmitting, setAnalysisSubmitting] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyPage, setHistoryPage] = useState(0)
+  const [history, setHistory] = useState(null)
+  const [historyError, setHistoryError] = useState('')
   const [wardrobe, setWardrobe] = useState([])
   const [wardrobeImages, setWardrobeImages] = useState({})
   const [works, setWorks] = useState([])
@@ -116,6 +121,10 @@ function Studio({ session, onLogout }) {
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const inputRef = useRef(null)
   const wardrobeInputRef = useRef(null)
+  const inspectorRef = useRef(null)
+  const selectedTaskId = task?.id
+  const analysisRunning = ['PENDING', 'PROCESSING'].includes(task?.status)
+  const analysisLocked = analysisSubmitting || historyLoading
 
   useEffect(() => {
     if (activeView !== 'wardrobe' && activeView !== 'studio') return
@@ -157,31 +166,81 @@ function Studio({ session, onLogout }) {
   }, [wardrobe])
 
   useEffect(() => {
-    if (!task || ['COMPLETED', 'PARTIAL_SUCCESS', 'FAILED'].includes(task.status)) return undefined
-    const timer = window.setInterval(async () => {
-      try { setTask(await getAnalysisTask(task.id)) } catch (error) { setNotice(error.message) }
-    }, 2500)
-    return () => window.clearInterval(timer)
-  }, [task])
+    if (!selectedTaskId || !analysisRunning) return
+    let disposed = false
+    let timer
+    async function poll() {
+      try {
+        const updated = await getAnalysisTask(selectedTaskId)
+        if (!disposed) {
+          setTask((current) => current?.id === selectedTaskId ? updated : current)
+        }
+      } catch (error) {
+        if (!disposed) setNotice(error.message)
+      } finally {
+        if (!disposed) timer = window.setTimeout(poll, 2500)
+      }
+    }
+    timer = window.setTimeout(poll, 1500)
+    return () => { disposed = true; window.clearTimeout(timer) }
+  }, [selectedTaskId, analysisRunning])
 
   useEffect(() => {
-    if (!task?.results) return
-    task.results.filter((item) => item.status === 'COMPLETED' && item.imageUrl && !resultImages[item.type]).forEach(async (item) => {
-      try { const url = await fetchProtectedImage(item.imageUrl); setResultImages((current) => ({ ...current, [item.type]: url })) } catch (error) { setNotice(error.message) }
-    })
-  }, [task, resultImages])
+    if (activeView !== 'analysis') return
+    let disposed = false
+    setHistoryError('')
+    listAnalysisTasks(historyPage)
+      .then((data) => { if (!disposed) setHistory(data) })
+      .catch((error) => { if (!disposed) setHistoryError(error.message) })
+    return () => { disposed = true }
+  }, [activeView, historyPage, selectedTaskId, analysisRunning])
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+  }, [previewUrl])
 
   function selectFile(nextFile) {
-    if (!nextFile || !nextFile.type.startsWith('image/')) { setNotice(t('analysis.fileTypes')); return }
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    if (!nextFile) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(nextFile.type)) {
+      setNotice(t('analysis.fileTypes'))
+      return
+    }
     const nextPreviewUrl = URL.createObjectURL(nextFile)
-    setFile(nextFile); setPreviewUrl(nextPreviewUrl); setStageImage(nextPreviewUrl); setTask(null); setResultImages({}); setNotice(t('analysis.loaded'))
+    setFile(nextFile)
+    setPreviewUrl(nextPreviewUrl)
+    setTask(null)
+    setNotice(t('analysis.loaded'))
   }
 
   async function startAnalysis() {
-    if (!file) return inputRef.current?.click()
-    setBusy(true); setNotice(t('analysis.submitted'))
-    try { setTask(await createAnalysisTask(file)) } catch (error) { setNotice(error.message) } finally { setBusy(false) }
+    if (!file || analysisLocked || analysisRunning) return
+    setAnalysisSubmitting(true)
+    try {
+      setTask(await createAnalysisTask(file))
+      setHistoryPage(0)
+      setNotice('')
+    } catch (error) {
+      setNotice(error.message)
+    } finally {
+      setAnalysisSubmitting(false)
+    }
+  }
+
+  async function openAnalysis(id) {
+    setHistoryLoading(true)
+    try {
+      const saved = await getAnalysisTask(id)
+      setTask((current) => current?.id === id ? current : saved)
+      if (id !== selectedTaskId) {
+        setFile(null)
+        setPreviewUrl('')
+      }
+      inspectorRef.current?.scrollIntoView({ block: 'start' })
+    } catch (error) {
+      setNotice(error.message)
+    } finally {
+      setHistoryLoading(false)
+    }
   }
 
   async function saveToWardrobe() {
@@ -222,11 +281,8 @@ function Studio({ session, onLogout }) {
     } catch (error) { setNotice(error.message) } finally { setBusy(false) }
   }
 
-  const statusLabel = task ? ({ PENDING: t('analysis.queue'), PROCESSING: t('analysis.running'), COMPLETED: t('analysis.done'), PARTIAL_SUCCESS: t('analysis.partial'), FAILED: t('analysis.failed') }[task.status] || task.status) : t('analysis.waiting')
-  const completedCount = task?.results?.filter((item) => item.status === 'COMPLETED').length || 0
-
   return <div className={`app-shell app-view-${activeView}`}>
-    <div className="stage"><img className="stage-image" src={previewUrl || stageImage || fallbackStage} alt={t('analysis.source')} /></div>
+    <div className="stage"><img className="stage-image" src={(activeView === 'analysis' ? previewUrl : stageImage) || fallbackStage} alt={t('analysis.source')} /></div>
     <header className="topbar"><div className="brand"><span>FitMix</span><small>{t('brand.darkroom')}</small></div><nav className="top-nav" aria-label={t('nav.main')}><button className={activeView === 'analysis' ? 'active' : ''} onClick={() => setActiveView('analysis')}>{t('nav.analysis')}</button><button className={activeView === 'studio' ? 'active' : ''} onClick={() => setActiveView('studio')}>{t('nav.studio')}</button><button className={activeView === 'wardrobe' ? 'active' : ''} onClick={() => setActiveView('wardrobe')}>{t('nav.wardrobe')}</button><button className={activeView === 'works' ? 'active' : ''} onClick={() => setActiveView('works')}>{t('nav.works')}</button></nav><div className="top-status"><span className="model-status-label">{t('status.model')}</span><b className="model-status-value">● {t('status.connected')}</b><LanguageSelect className="top-language" /><button className="profile-exit" onClick={async () => { await logout(); onLogout() }} aria-label={t('action.logout')}>{t('action.logout')}</button></div></header>
     <div className="workspace">
       <aside className="rail" aria-label={t('nav.main')}>
@@ -240,11 +296,17 @@ function Studio({ session, onLogout }) {
       </aside>
       <div className="view-layer">{activeView === 'studio' ? <StudioView wardrobe={wardrobe} images={wardrobeImages} busy={busy} onGenerate={handleGenerate} onOpenSources={() => setSourcesOpen(true)} onStageImage={setStageImage} /> : activeView === 'analysis' ? <>
         <main className="analysis-view">
-          <input ref={inputRef} type="file" accept="image/*" hidden onChange={(event) => selectFile(event.target.files?.[0])} />
-          <section className="left-copy"><h1>{t('analysis.title').split('|')[0]}<br />{t('analysis.title').split('|')[1]}</h1><p>{t('analysis.description')}</p><div className="progress"><span className="done" /><span /><span /></div></section>
-          <div className="analysis-actions"><button className="quiet-button" onClick={saveToWardrobe} disabled={!file || busy}><Icon name="hanger" />{t('analysis.saveWardrobe')}</button><button className="primary-button" onClick={startAnalysis} disabled={busy}>{busy ? t('analysis.processing') : task && !['FAILED'].includes(task.status) ? t('analysis.restart') : t('analysis.start')}<Icon name="arrow" /></button></div>
+          <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => {
+            selectFile(event.currentTarget.files?.[0])
+            event.currentTarget.value = ''
+          }} />
+          <section className="left-copy"><h1>{t('analysis.title').split('|')[0]}<br />{t('analysis.title').split('|')[1]}</h1><p>{t('analysis.description')}</p></section>
         </main>
-        <Inspector task={task} file={file} previewUrl={previewUrl} statusLabel={statusLabel} completedCount={completedCount} resultImages={resultImages} onUpload={() => inputRef.current?.click()} onCancel={() => { setTask(null); setResultImages({}); setNotice(t('analysis.cancelled')) }} />
+        <Inspector panelRef={inspectorRef} task={task} file={file} previewUrl={previewUrl}
+          submitting={analysisSubmitting} locked={analysisLocked} running={analysisRunning}
+          saving={busy} onSave={saveToWardrobe} onStart={startAnalysis} onUpload={() => inputRef.current?.click()} />
+        <AnalysisHistory history={history} error={historyError} page={historyPage} selectedId={selectedTaskId}
+          locked={analysisLocked} onPage={(nextPage) => { setHistory(null); setHistoryPage(nextPage) }} onOpen={openAnalysis} />
       </> : activeView === 'works' ? <WorksView works={works} images={workImages} /> : <WardrobeView items={wardrobe} images={wardrobeImages} loading={loadingWardrobe} busy={busy} inputRef={wardrobeInputRef} onUpload={handleWardrobeUpload} onAdd={() => wardrobeInputRef.current?.click()} />}</div>
     </div>
     {sourcesOpen && <SourcePanel onClose={() => setSourcesOpen(false)} />}
@@ -264,20 +326,153 @@ function SourcePanel({ onClose }) {
   </div>
 }
 
-function Inspector({ task, file, previewUrl, statusLabel, completedCount, resultImages, onUpload, onCancel }) {
+const analysisStatusKeys = {
+  PENDING: 'analysis.queue',
+  PROCESSING: 'analysis.running',
+  COMPLETED: 'analysis.done',
+  PARTIAL_SUCCESS: 'analysis.partial',
+  FAILED: 'analysis.failed',
+}
+
+const analysisOutputs = [
+  ['GARMENT', 'role.garment', 'analysis.keepGarment'],
+  ['POSE', 'role.pose', 'analysis.keepPose'],
+  ['BACKGROUND', 'role.background', 'analysis.fillScene'],
+]
+
+function analysisStatus(t, status) {
+  return analysisStatusKeys[status] ? t(analysisStatusKeys[status]) : status
+}
+
+function AnalysisPreview({ label, localUrl, remoteUrl, downloadName }) {
   const { t } = useLocale()
-  const title = task ? `${statusLabel} · ${file?.name || `portrait-${task.id.slice(0, 6)}`}` : t('analysis.uploadTitle')
-  const labels = { GARMENT: t('role.garment'), BACKGROUND: t('role.background'), POSE: t('role.pose') }
-  return <aside className="inspector">
+  const [remotePreview, setRemotePreview] = useState(null)
+  const [retry, setRetry] = useState(0)
+  const dialogRef = useRef(null)
+  const currentPreview = remotePreview?.request === remoteUrl ? remotePreview : null
+  const url = localUrl || currentPreview?.url
+
+  useEffect(() => {
+    if (!remoteUrl || localUrl) return
+    const controller = new AbortController()
+    let objectUrl
+    fetchProtectedImage(remoteUrl, controller.signal)
+      .then((value) => {
+        if (controller.signal.aborted) {
+          URL.revokeObjectURL(value)
+          return
+        }
+        objectUrl = value
+        setRemotePreview({ request: remoteUrl, url: value })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRemotePreview({ request: remoteUrl, failed: true })
+      })
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [remoteUrl, localUrl, retry])
+
+  if (!url) {
+    return currentPreview?.failed
+      ? <button type="button" className="quiet-button" onClick={() => {
+        setRemotePreview(null)
+        setRetry((count) => count + 1)
+      }}>{t('analysis.retryPreview')}</button>
+      : <p className="analysis-preview-loading" role="status">{t('analysis.loadingPreview')}</p>
+  }
+
+  return <>
+    <button className="analysis-preview" type="button" onClick={() => dialogRef.current.showModal()}
+      aria-label={t('analysis.openPreview', { label })}>
+      <img src={url} alt={label} />
+    </button>
+    <dialog className="analysis-preview-dialog" ref={dialogRef} aria-label={label}>
+      <header>
+        <strong>{label}</strong>
+        {downloadName && <a className="quiet-button" href={url} download={downloadName}>{t('analysis.download')}</a>}
+        <button className="icon-button" type="button" onClick={() => dialogRef.current.close()}
+          aria-label={t('catalog.close')}><Icon name="close" /></button>
+      </header>
+      <img src={url} alt={label} />
+    </dialog>
+  </>
+}
+
+function Inspector({ panelRef, task, file, previewUrl, submitting, locked, running, saving, onSave, onStart, onUpload }) {
+  const { t } = useLocale()
+  const filename = task?.sourceFilename || file?.name
+  const size = task?.sizeBytes ?? file?.size
+  const mediaType = task?.mediaType || file?.type
+  let title = t('analysis.uploadTitle')
+  if (filename) title = t('analysis.imageReady')
+  if (task) title = analysisStatus(t, task.status)
+  if (submitting) title = t('analysis.processing')
+
+  return <aside className="inspector" ref={panelRef}>
     <div className="inspector-head">
-      <div><p className="eyebrow">{task ? t('analysis.taskInProgress') : t('analysis.panelEyebrow')}</p><h2>{title}</h2></div>
-      {task && <button className="icon" onClick={onCancel} aria-label={t('catalog.close')}><Icon name="close" size={16} /></button>}
+      <div><p className="eyebrow">{t('nav.analysis')}</p><h2 role="status">{title}</h2></div>
     </div>
-    {previewUrl ? <div className="source-card"><img src={previewUrl} alt={t('analysis.source')} /><div><span>{t('analysis.source')} / {file?.name || 'portrait-001'}</span><span>{file?.type?.split('/')[1]?.toUpperCase() || 'JPG'} · {file?.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : '—'}</span></div></div> : <button className="source-empty" onClick={onUpload}><Icon name="upload" size={20} /><span>{t('analysis.choosePerson')}</span><small>JPG · PNG · WebP</small></button>}
-    {task && <div className="extract">{['GARMENT', 'BACKGROUND', 'POSE'].map((type, index) => { const result = task.results?.find((item) => item.type === type); const done = result?.status === 'COMPLETED'; const state = done ? t('analysis.done') : result?.status === 'PROCESSING' ? t('analysis.running') : task.status === 'FAILED' ? t('analysis.failed') : t('analysis.queue'); const hint = type === 'GARMENT' ? 'analysis.keepGarment' : type === 'BACKGROUND' ? 'analysis.fillScene' : 'analysis.keepPose'; return <div className="extract-row" key={type}><span className="no">0{index + 1}</span><div><strong>{labels[type]}</strong><small>{t(hint)}</small>{resultImages[type] && <img src={resultImages[type]} alt={`${labels[type]} result`} />}</div><span className={done ? 'state ready' : 'state'}>{state}</span></div> })}</div>}
-    {(task || previewUrl) && <div className="bottom">{task && <button className="secondary" onClick={onCancel}>{t('analysis.cancel')}</button>}<button className="primary" onClick={onUpload}>{t('analysis.changeImage')}</button></div>}
-    {task && <div className="hint">{`${completedCount} / 3 · ${statusLabel}`}</div>}
+    {filename ? <>
+      <div className="analysis-source">
+        <AnalysisPreview key={task?.sourceUrl || previewUrl} label={t('analysis.source')} localUrl={previewUrl} remoteUrl={task?.sourceUrl} />
+        <div className="analysis-source-meta">
+          <span>{filename}</span>
+          <small>{mediaType?.split('/')[1]?.toUpperCase()} · {new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(Math.max(0.1, size / 1024))} KB</small>
+        </div>
+      </div>
+      <div className="analysis-panel-actions">
+        {file && <button type="button" className="primary-button" disabled={locked || running || saving} onClick={onStart}>
+          {t(task ? 'analysis.restart' : 'analysis.start')}<Icon name="arrow" />
+        </button>}
+        <button type="button" className={file ? 'quiet-button' : 'primary-button'} disabled={locked} onClick={onUpload}>{t('analysis.changeImage')}</button>
+        {file && <button type="button" className="quiet-button" disabled={locked || saving} onClick={onSave}>
+          <Icon name="hanger" />{t('analysis.saveWardrobe')}
+        </button>}
+      </div>
+    </> : <button className="source-empty" type="button" disabled={locked} onClick={onUpload}>
+      <Icon name="upload" size={20} /><span>{t('analysis.choosePerson')}</span><small>JPG · PNG · WebP</small>
+    </button>}
+    {task && <div className="analysis-results">
+      {analysisOutputs.map(([type, labelKey, hintKey]) => {
+        const result = task.results?.find((item) => item.type === type)
+        const label = t(labelKey)
+        return <section className="analysis-result" key={type}>
+          <div className="analysis-result-header">
+            <div><h3>{label}</h3><p>{t(hintKey)}</p></div>
+            <span className={result?.status === 'COMPLETED' ? 'state ready' : 'state'} title={result?.errorCode}>
+              {analysisStatus(t, result?.status || 'PENDING')}
+            </span>
+          </div>
+          {result?.imageUrl && <AnalysisPreview key={result.imageUrl} label={label} remoteUrl={result.imageUrl}
+            downloadName={type.toLowerCase()} />}
+        </section>
+      })}
+    </div>}
   </aside>
+}
+
+function AnalysisHistory({ history, error, page, selectedId, locked, onPage, onOpen }) {
+  const { t, locale } = useLocale()
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+  return <section className="analysis-history" aria-labelledby="analysis-history-title">
+    <h2 id="analysis-history-title">{t('analysis.history')}</h2>
+    {error ? <p role="alert">{error}</p> : !history ? <p role="status">{t('analysis.historyLoading')}</p>
+      : !history.items.length ? <p>{t('analysis.historyEmpty')}</p>
+        : <ul>{history.items.map((entry) => <li key={entry.id}>
+          <button type="button" className="analysis-history-entry" disabled={locked}
+            aria-current={entry.id === selectedId ? 'true' : undefined} onClick={() => onOpen(entry.id)}>
+            <strong>{entry.sourceFilename}</strong>
+            <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
+            <span>{analysisStatus(t, entry.status)}</span>
+          </button>
+        </li>)}</ul>}
+    {(page > 0 || history?.hasMore) && <div className="analysis-history-pages">
+      <button type="button" className="quiet-button" disabled={page === 0} onClick={() => onPage(page - 1)}>{t('analysis.previous')}</button>
+      <button type="button" className="quiet-button" disabled={!history?.hasMore} onClick={() => onPage(page + 1)}>{t('analysis.next')}</button>
+    </div>}
+  </section>
 }
 
 const studioSlots = [

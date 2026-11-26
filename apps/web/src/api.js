@@ -53,7 +53,7 @@ function refreshSessionOnce(session) {
   return refreshPromise
 }
 
-export async function apiFetch(path, options = {}, retry = true) {
+async function sessionFetch(path, options = {}, retry = true) {
   const session = readSession()
   const headers = new Headers(options.headers || {})
   if (session?.accessToken) headers.set('Authorization', `Bearer ${session.accessToken}`)
@@ -67,13 +67,18 @@ export async function apiFetch(path, options = {}, retry = true) {
   if (response.status === 401 && retry && session) {
     try {
       await refreshSessionOnce(session)
-      return apiFetch(path, options, false)
+      return sessionFetch(path, options, false)
     } catch {
       clearSession()
       window.dispatchEvent(new Event('fitmix:session-expired'))
     }
   }
 
+  return response
+}
+
+export async function apiFetch(path, options = {}) {
+  const response = await sessionFetch(path, options)
   if (!response.ok) {
     const error = await parseResponse(response)
     throw new Error(error?.message || error?.code || translate('api.requestFailed', undefined, { status: response.status }))
@@ -109,6 +114,8 @@ export const createAnalysisTask = (file) => {
 
 export const getAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${taskId}`)
 
+export const listAnalysisTasks = (page) => apiFetch(`/api/v1/analysis-tasks?page=${page}`)
+
 export const listWorks = () => apiFetch('/api/v1/works')
 
 export const createWork = (formData) => apiFetch('/api/v1/works', {
@@ -118,12 +125,8 @@ export const createWork = (formData) => apiFetch('/api/v1/works', {
 
 export const getMaterialCatalog = (slot, adult = false) => apiFetch(`/api/v1/material-catalogs/${slot}?adult=${adult}`)
 
-export async function fetchProtectedImage(url) {
-  const session = readSession()
-  const response = await fetch(`${API_BASE}${url}`, {
-    credentials: 'include',
-    headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
-  })
+export async function fetchProtectedImage(url, signal) {
+  const response = await sessionFetch(url, { signal })
   if (!response.ok) throw new Error(translate('api.imageUnavailable'))
   return URL.createObjectURL(await response.blob())
 }

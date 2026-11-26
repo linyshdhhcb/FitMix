@@ -29,7 +29,7 @@
 | ローカル素材ライブラリ | 実装済み | 顔、服、ポーズ素材をリポジトリから読み込み。背景画像はアップロード可能 |
 | コーディネートスタジオ | 実装済み | 素材を選び、画像モデルへまとめて送信 |
 | 服を撮影してワードローブに保存 | 基本フローを実装 | 服の写真を個人ワードローブにアップロード |
-| 画像解析 | 実装済み | 画像から服、背景、ポーズの参照画像を非同期で生成 |
+| 画像解析 | 実装済み | 服、ポーズ、背景の参照画像を並行生成し、解析履歴から元画像と結果を再表示 |
 | 作品 | 実装済み | 作品を開いて参照画像、Prompt、プロバイダーとモデル、生成画像の情報を確認 |
 | 多言語対応 | 実装済み | 英語、簡体字中国語、繁体字中国語、日本語 |
 
@@ -143,7 +143,7 @@ npm run build
 | メール認証コードと検証 | `POST /api/v1/auth/email/code`、`POST /api/v1/auth/email/verify` |
 | トークン更新とログアウト | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | ワードローブ | `/api/v1/wardrobe/items` |
-| 画像解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks/{taskId}` |
+| 画像解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}` |
 | 作品と生成詳細 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## ディレクトリ構成

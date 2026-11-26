@@ -29,7 +29,7 @@ An open-source AI fashion creation and personal wardrobe project. Pick local fac
 | Local reference library | Implemented | Face, garment and pose references are served from the repository; upload a custom background |
 | Outfit studio | Implemented | Select references and send them together to an image model |
 | Save clothing to wardrobe | Basic flow | Upload clothing photos to a personal wardrobe |
-| Image analysis | Implemented | Asynchronous generation of garment, background and pose references from an uploaded image |
+| Image analysis | Implemented | Generate garment, pose and background references in parallel, then reopen saved results and source images from analysis history |
 | Works | Implemented | Open a work to inspect its reference images, prompt, provider/model and generated image metadata |
 | Internationalization | Implemented | English, Simplified Chinese, Traditional Chinese and Japanese |
 
@@ -143,7 +143,7 @@ Protected endpoints use JWT authentication.
 | Email code and verification | `POST /api/v1/auth/email/code`, `POST /api/v1/auth/email/verify` |
 | Refresh and sign out | `POST /api/v1/auth/token/refresh`, `POST /api/v1/auth/logout` |
 | Wardrobe | `/api/v1/wardrobe/items` |
-| Image analysis | `POST /api/v1/analysis-tasks`, `GET /api/v1/analysis-tasks/{taskId}` |
+| Image analysis | `POST /api/v1/analysis-tasks`, `GET /api/v1/analysis-tasks?page=0&size=12`, `GET /api/v1/analysis-tasks/{taskId}` |
 | Works and generation details | `/api/v1/works`, `/api/v1/works/{workId}/image`, `/api/v1/works/{workId}/references/{role}/image` |
 
 ## Repository layout

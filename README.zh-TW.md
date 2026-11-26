@@ -29,7 +29,7 @@
 | 本機素材圖庫 | 已實作 | 人臉、服裝和姿勢從專案本機載入；背景可自行上傳 |
 | 造型工作台 | 已實作 | 選擇素材並提交給圖片模型組合生成 |
 | 拍照存衣 | 基本流程已實作 | 上傳服裝照片至個人衣櫥 |
-| 圖片解析 | 已實作 | 非同步生成服裝、背景和姿勢參考圖片 |
+| 圖片解析 | 已實作 | 並行生成服裝、姿勢和背景參考圖片，可從解析記錄重新開啟原圖與結果 |
 | 作品 | 已實作 | 點選作品可查看參考圖片、Prompt、模型廠商與模型，以及生成圖片資訊 |
 | 多語言 | 已實作 | 英文、簡體中文、繁體中文和日文 |
 
@@ -143,7 +143,7 @@ npm run build
 | 電子郵件驗證碼與驗證 | `POST /api/v1/auth/email/code`、`POST /api/v1/auth/email/verify` |
 | 更新工作階段與登出 | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | 衣櫥 | `/api/v1/wardrobe/items` |
-| 圖片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks/{taskId}` |
+| 圖片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}` |
 | 作品與生成詳情 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## 專案結構
