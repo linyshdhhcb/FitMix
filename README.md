@@ -30,7 +30,7 @@ An open-source AI fashion creation and personal wardrobe project. Pick local fac
 | Outfit studio | Implemented | Select references and send them together to an image model |
 | Save clothing to wardrobe | Basic flow | Upload clothing photos to a personal wardrobe |
 | Image analysis | Implemented | Asynchronous generation of garment, background and pose references from an uploaded image |
-| Works | Basic flow | Browse generated works |
+| Works | Implemented | Open a work to inspect its reference images, prompt, provider/model and generated image metadata |
 | Internationalization | Implemented | English, Simplified Chinese, Traditional Chinese and Japanese |
 
 ## Screenshots
@@ -144,7 +144,7 @@ Protected endpoints use JWT authentication.
 | Refresh and sign out | `POST /api/v1/auth/token/refresh`, `POST /api/v1/auth/logout` |
 | Wardrobe | `/api/v1/wardrobe/items` |
 | Image analysis | `POST /api/v1/analysis-tasks`, `GET /api/v1/analysis-tasks/{taskId}` |
-| Works | `/api/v1/works`, `/api/v1/works/{workId}/image` |
+| Works and generation details | `/api/v1/works`, `/api/v1/works/{workId}/image`, `/api/v1/works/{workId}/references/{role}/image` |
 
 ## Repository layout
 

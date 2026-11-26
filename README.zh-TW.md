@@ -30,7 +30,7 @@
 | 造型工作台 | 已實作 | 選擇素材並提交給圖片模型組合生成 |
 | 拍照存衣 | 基本流程已實作 | 上傳服裝照片至個人衣櫥 |
 | 圖片解析 | 已實作 | 非同步生成服裝、背景和姿勢參考圖片 |
-| 作品 | 基本流程已實作 | 瀏覽已生成的作品 |
+| 作品 | 已實作 | 點選作品可查看參考圖片、Prompt、模型廠商與模型，以及生成圖片資訊 |
 | 多語言 | 已實作 | 英文、簡體中文、繁體中文和日文 |
 
 ## 執行畫面
@@ -144,7 +144,7 @@ npm run build
 | 更新工作階段與登出 | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | 衣櫥 | `/api/v1/wardrobe/items` |
 | 圖片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks/{taskId}` |
-| 作品 | `/api/v1/works`、`/api/v1/works/{workId}/image` |
+| 作品與生成詳情 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## 專案結構
 

@@ -30,7 +30,7 @@
 | コーディネートスタジオ | 実装済み | 素材を選び、画像モデルへまとめて送信 |
 | 服を撮影してワードローブに保存 | 基本フローを実装 | 服の写真を個人ワードローブにアップロード |
 | 画像解析 | 実装済み | 画像から服、背景、ポーズの参照画像を非同期で生成 |
-| 作品 | 基本フローを実装 | 生成した作品を閲覧 |
+| 作品 | 実装済み | 作品を開いて参照画像、Prompt、プロバイダーとモデル、生成画像の情報を確認 |
 | 多言語対応 | 実装済み | 英語、簡体字中国語、繁体字中国語、日本語 |
 
 ## 実行画面
@@ -144,7 +144,7 @@ npm run build
 | トークン更新とログアウト | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | ワードローブ | `/api/v1/wardrobe/items` |
 | 画像解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks/{taskId}` |
-| 作品 | `/api/v1/works`、`/api/v1/works/{workId}/image` |
+| 作品と生成詳細 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## ディレクトリ構成
 

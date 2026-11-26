@@ -7,6 +7,7 @@ import com.fitmix.catalog.domain.MaterialSlot;
 import com.fitmix.generation.application.OutfitGenerationService;
 import com.fitmix.generation.domain.OutfitWork;
 import com.fitmix.provider.domain.ReferenceImageRole;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,10 +21,12 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @RestController
@@ -71,8 +74,23 @@ public class OutfitGenerationController {
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID workId) {
         OutfitWork work = service.get(userId(jwt), workId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(work.mediaType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''work-" + work.id() + ".png")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename(outputFilename(work), StandardCharsets.UTF_8).build().toString())
                 .body(service.image(userId(jwt), workId));
+    }
+
+    @GetMapping("/{workId}/references/{role}/image")
+    public ResponseEntity<byte[]> referenceImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID workId,
+            @PathVariable String role
+    ) {
+        ReferenceImageRole imageRole = parseRole(role);
+        OutfitWork.OutfitWorkReference reference = service.reference(userId(jwt), workId, imageRole);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(reference.mediaType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename(reference.filename(), StandardCharsets.UTF_8).build().toString())
+                .body(service.referenceImage(reference));
     }
 
     private void add(List<GenerationImage> images, String catalogId, MultipartFile file, MaterialSlot slot, ReferenceImageRole role) throws IOException {
@@ -86,7 +104,33 @@ public class OutfitGenerationController {
     }
 
     private OutfitWorkResponse toResponse(OutfitWork work) {
-        return new OutfitWorkResponse(work.id(), work.mediaType(), work.prompt(), "/api/v1/works/%s/image".formatted(work.id()), work.createdAt());
+        List<OutfitWorkReferenceResponse> references = work.references().stream().map(reference ->
+                new OutfitWorkReferenceResponse(
+                        reference.role().name(), reference.filename(), reference.mediaType(), reference.sizeBytes(),
+                        "/api/v1/works/%s/references/%s/image".formatted(work.id(), reference.role().name().toLowerCase(Locale.ROOT))
+                )).toList();
+        return new OutfitWorkResponse(
+                work.id(), work.mediaType(), work.prompt(), "/api/v1/works/%s/image".formatted(work.id()),
+                work.createdAt(), work.provider(), work.model(), work.outputSizeBytes(), outputFilename(work),
+                1, references
+        );
+    }
+
+    private String outputFilename(OutfitWork work) {
+        String extension = switch (work.mediaType().toLowerCase(Locale.ROOT)) {
+            case "image/jpeg" -> "jpg";
+            case "image/webp" -> "webp";
+            default -> "png";
+        };
+        return "work-%s.%s".formatted(work.id(), extension);
+    }
+
+    private ReferenceImageRole parseRole(String role) {
+        try {
+            return ReferenceImageRole.valueOf(role.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new com.fitmix.generation.application.OutfitWorkNotFoundException();
+        }
     }
 
     private UUID userId(Jwt jwt) { return UUID.fromString(jwt.getSubject()); }

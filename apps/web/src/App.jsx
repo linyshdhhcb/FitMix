@@ -380,7 +380,73 @@ function localMaterialUrl(kind, folder, sourceUrl) {
 function WorksView({ works, images }) {
   const { locale, t } = useLocale()
   const dateLocale = { 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', en: 'en-US', ja: 'ja-JP' }[locale]
-  return <main className="works-main"><div className="page-heading"><div><h2>{t('works.title')}</h2></div><span className="counter">{works.length} {t('works.counter')}</span></div>{works.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="spark" size={30} /></div><h3>{t('works.empty')}</h3><p>{t('works.hint')}</p></div> : <div className="works-grid">{works.map((work) => <article className="work-card" key={work.id}>{images[work.id] ? <img src={images[work.id]} alt={t('works.title')} /> : <div className="work-placeholder"><Icon name="spark" /></div>}<div className="work-meta"><strong>{new Date(work.createdAt).toLocaleDateString(dateLocale)}</strong><span>{work.prompt}</span></div></article>)}</div>}</main>
+  const [selectedWork, setSelectedWork] = useState(null)
+  const [referenceImages, setReferenceImages] = useState({})
+  const [outputDimensions, setOutputDimensions] = useState('')
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    if (selectedWork && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal()
+  }, [selectedWork])
+
+  useEffect(() => {
+    setReferenceImages({})
+    setOutputDimensions('')
+    if (!selectedWork) return undefined
+    let disposed = false
+    let objectUrls = []
+    Promise.all((selectedWork.references || []).map(async (reference) => {
+      try {
+        const url = await fetchProtectedImage(reference.imageUrl)
+        objectUrls.push(url)
+        return [reference.role, url]
+      } catch {
+        return [reference.role, null]
+      }
+    })).then((entries) => {
+      if (disposed) objectUrls.forEach((url) => URL.revokeObjectURL(url))
+      else setReferenceImages(Object.fromEntries(entries))
+    })
+    return () => {
+      disposed = true
+      objectUrls.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [selectedWork])
+
+  function formatSize(sizeBytes) {
+    if (!sizeBytes || sizeBytes <= 0) return '—'
+    return sizeBytes >= 1024 * 1024 ? `${(sizeBytes / 1024 / 1024).toFixed(2)} MB` : `${(sizeBytes / 1024).toFixed(1)} KB`
+  }
+
+  function roleLabel(role) {
+    const key = `role.${String(role || '').toLowerCase()}`
+    const label = t(key)
+    return label === key ? role : label
+  }
+
+  return <>
+    <main className="works-main">
+      <div className="page-heading"><div><h2>{t('works.title')}</h2></div><span className="counter">{works.length} {t('works.counter')}</span></div>
+      {works.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="spark" size={30} /></div><h3>{t('works.empty')}</h3><p>{t('works.hint')}</p></div> : <div className="works-grid">{works.map((work) => <button className="work-card" type="button" key={work.id} onClick={() => setSelectedWork(work)} aria-label={`${t('works.openDetails')}: ${work.prompt || work.outputFilename || work.id}`}>
+        {images[work.id] ? <img src={images[work.id]} alt="" /> : <span className="work-placeholder"><Icon name="spark" /></span>}
+        <span className="work-meta"><strong>{new Date(work.createdAt).toLocaleDateString(dateLocale)}</strong><span>{work.prompt}</span></span>
+      </button>)}</div>}
+    </main>
+    {selectedWork && <dialog className="work-detail-dialog" ref={dialogRef} aria-labelledby="work-detail-title" onClose={() => setSelectedWork(null)}>
+      <header className="work-detail-header"><div><p className="eyebrow">{t('works.detailEyebrow')}</p><h2 id="work-detail-title">{t('works.detailTitle')}</h2></div><button className="icon-button" type="button" onClick={() => dialogRef.current?.close()} aria-label={t('works.closeDetails')}><Icon name="close" /></button></header>
+      <div className="work-detail-layout">
+        <section className="work-detail-output" aria-label={t('works.output')}>
+          <div className="work-detail-image">{images[selectedWork.id] ? <img src={images[selectedWork.id]} alt={t('works.output')} onLoad={(event) => setOutputDimensions(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)} /> : <Icon name="spark" size={34} />}</div>
+          <div className="work-detail-facts"><div><span>{t('works.outputFile')}</span><strong>{selectedWork.outputFilename || '—'}</strong></div><div><span>{t('works.imageFormat')}</span><strong>{selectedWork.mediaType?.replace('image/', '').toUpperCase() || '—'}</strong></div><div><span>{t('works.imageSize')}</span><strong>{formatSize(selectedWork.outputSizeBytes)}</strong></div><div><span>{t('works.dimensions')}</span><strong>{outputDimensions || '—'}</strong></div><div><span>{t('works.outputCount')}</span><strong>{selectedWork.generatedImageCount ?? 1}</strong></div></div>
+        </section>
+        <div className="work-detail-info">
+          <section className="work-detail-section"><h3>{t('works.generationInfo')}</h3><dl><div><dt>{t('works.provider')}</dt><dd>{selectedWork.provider || '—'}</dd></div><div><dt>{t('works.model')}</dt><dd>{selectedWork.model || '—'}</dd></div><div><dt>{t('works.createdAt')}</dt><dd>{selectedWork.createdAt ? new Date(selectedWork.createdAt).toLocaleString(dateLocale) : '—'}</dd></div><div><dt>{t('works.referenceCount')}</dt><dd>{t('works.usedReferences', { count: (selectedWork.references || []).length })}</dd></div></dl></section>
+          <section className="work-detail-section"><h3>{t('works.prompt')}</h3><p className="work-detail-prompt">{selectedWork.prompt || '—'}</p></section>
+          <section className="work-detail-section"><h3>{t('works.references')}</h3>{selectedWork.references?.length ? <div className="work-reference-list">{selectedWork.references.map((reference) => <article className="work-reference" key={reference.role}><div className="work-reference-image">{referenceImages[reference.role] ? <img src={referenceImages[reference.role]} alt={reference.filename} /> : <Icon name="image" />}</div><div><strong>{roleLabel(reference.role)}</strong><span>{reference.filename || '—'}</span><small>{reference.mediaType?.replace('image/', '').toUpperCase() || '—'} · {formatSize(reference.sizeBytes)}</small></div></article>)}</div> : <p className="work-detail-muted">{t('works.noReferences')}</p>}</section>
+        </div>
+      </div>
+    </dialog>}
+  </>
 }
 
 function WardrobeView({ items, images, loading, busy, inputRef, onUpload, onAdd }) {

@@ -9,6 +9,7 @@ import com.fitmix.provider.domain.GenerationOperation;
 import com.fitmix.provider.domain.GenerationPurpose;
 import com.fitmix.provider.domain.GenerationResult;
 import com.fitmix.provider.domain.ReferenceImage;
+import com.fitmix.provider.domain.ReferenceImageRole;
 import com.fitmix.storage.application.ObjectStoragePort;
 import com.fitmix.storage.config.StorageProperties;
 import org.slf4j.Logger;
@@ -16,7 +17,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -62,6 +62,7 @@ public class OutfitGenerationService {
         String outputKey = null;
         try {
             List<ReferenceImage> references = new ArrayList<>();
+            List<OutfitWork.OutfitWorkReference> storedReferences = new ArrayList<>();
             for (GenerationImage image : inputs) {
                 validate(image);
                 String extension = extensionFor(image.mediaType());
@@ -71,6 +72,10 @@ public class OutfitGenerationService {
                 objectStorage.put(key, image.content(), image.size(), image.mediaType());
                 inputKeys.add(key);
                 references.add(new ReferenceImage(key, image.mediaType(), image.role()));
+                String filename = displayFilename(image, extension);
+                storedReferences.add(new OutfitWork.OutfitWorkReference(
+                        image.role(), key, filename, image.mediaType(), image.size()
+                ));
             }
 
             String normalizedPrompt = prompt == null || prompt.isBlank() ? DEFAULT_PROMPT : prompt.trim();
@@ -93,7 +98,10 @@ public class OutfitGenerationService {
             byte[] content = generated.content();
             objectStorage.put(outputKey, new ByteArrayInputStream(content), content.length, generated.mediaType());
 
-            OutfitWork work = new OutfitWork(workId, userId, outputKey, generated.mediaType(), normalizedPrompt, clock.instant());
+            OutfitWork work = new OutfitWork(
+                    workId, userId, outputKey, generated.mediaType(), content.length,
+                    result.provider(), result.model(), normalizedPrompt, clock.instant(), storedReferences
+            );
             store.save(work);
             log.info("Outfit work {} generated for user {} with {} references", workId, userId, references.size());
             return work;
@@ -114,6 +122,17 @@ public class OutfitGenerationService {
 
     public byte[] image(UUID userId, UUID workId) {
         return objectStorage.get(get(userId, workId).objectKey());
+    }
+
+    public OutfitWork.OutfitWorkReference reference(UUID userId, UUID workId, ReferenceImageRole role) {
+        return get(userId, workId).references().stream()
+                .filter(reference -> reference.role() == role)
+                .findFirst()
+                .orElseThrow(OutfitWorkNotFoundException::new);
+    }
+
+    public byte[] referenceImage(OutfitWork.OutfitWorkReference reference) {
+        return objectStorage.get(reference.objectKey());
     }
 
     private void validate(GenerationImage image) {
@@ -140,5 +159,14 @@ public class OutfitGenerationService {
             case "image/webp" -> "webp";
             default -> "png";
         };
+    }
+
+    private String displayFilename(GenerationImage image, String extension) {
+        String fallback = image.role().name().toLowerCase(Locale.ROOT) + "." + extension;
+        String filename = image.filename() == null || image.filename().isBlank() ? fallback : image.filename();
+        filename = filename.replace('\\', '/');
+        filename = filename.substring(filename.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "_").trim();
+        if (filename.isBlank()) filename = fallback;
+        return filename.length() <= 255 ? filename : filename.substring(0, 255);
     }
 }

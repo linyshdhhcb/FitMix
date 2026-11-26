@@ -11,7 +11,7 @@ import java.util.UUID;
 @Mapper
 public interface OutfitWorkMapper extends BaseMapper<OutfitWorkEntity> {
     @Select("""
-            SELECT id, user_id, object_key, media_type, prompt, created_at
+            SELECT id, user_id, object_key, media_type, output_size_bytes, provider, model, prompt, created_at
             FROM outfit_work
             WHERE user_id = #{userId}
             ORDER BY created_at DESC
@@ -19,7 +19,7 @@ public interface OutfitWorkMapper extends BaseMapper<OutfitWorkEntity> {
     List<OutfitWorkEntity> findByUserId(@Param("userId") UUID userId);
 
     @Select("""
-            SELECT id, user_id, object_key, media_type, prompt, created_at
+            SELECT id, user_id, object_key, media_type, output_size_bytes, provider, model, prompt, created_at
             FROM outfit_work
             WHERE id = #{id} AND user_id = #{userId}
             """)
