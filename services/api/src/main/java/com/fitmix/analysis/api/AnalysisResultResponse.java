@@ -7,6 +7,8 @@ public record AnalysisResultResponse(
         AnalysisResultType type,
         AnalysisResultStatus status,
         String imageUrl,
+        String filename,
+        boolean savedToLibrary,
         String errorCode,
         int attemptCount
 ) {

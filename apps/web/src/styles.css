@@ -311,10 +311,15 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
 .analysis-panel-actions .primary-button { flex-basis: 100%; }
 .analysis-panel-actions .quiet-button { flex: 1 1 auto; }
 .analysis-result { min-width: 0; padding: 12px; border: 1px solid #47748f; border-radius: 12px; background: #194a6d; }
-.analysis-result-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.analysis-result-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 12px; }
 .analysis-result-header h3, .analysis-result-header p { margin: 0; }
 .analysis-result-header h3 { font-size: 15px; }
 .analysis-result-header .state { text-align: end; }
+.analysis-result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.analysis-result-actions :is(.quiet-button, .primary-button) { min-height: 34px; margin: 0; padding: 0 9px; text-decoration: none; }
+.analysis-result-actions .primary-button:disabled { background: transparent; color: #d8ef63; }
+.personal-analysis-material img { object-fit: contain; }
+.personal-analysis-material > svg { display: block; margin: 14px auto; }
 .analysis-result-error { margin: 8px 0 0; color: #f1c1bc; font-size: 12px; }
 .analysis-result .analysis-preview, .analysis-result .quiet-button { margin-top: 10px; }
 .analysis-preview { display: block; width: 100%; border: 1px solid #47748f; padding: 0; overflow: hidden; background: #0a2439; }

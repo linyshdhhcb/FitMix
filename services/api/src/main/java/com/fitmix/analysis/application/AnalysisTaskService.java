@@ -1,5 +1,6 @@
 package com.fitmix.analysis.application;
 
+import com.fitmix.analysis.domain.AnalysisLibraryItem;
 import com.fitmix.analysis.domain.AnalysisResult;
 import com.fitmix.analysis.domain.AnalysisResultStatus;
 import com.fitmix.analysis.domain.AnalysisResultType;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -124,16 +126,33 @@ public class AnalysisTaskService {
     }
 
     public AnalysisImage resultImage(UUID userId, UUID taskId, AnalysisResultType type) {
-        AnalysisResult result = results(userId, taskId).stream()
+        AnalysisResult result = completedResult(userId, taskId, type);
+        return new AnalysisImage(
+                objectStorage.get(result.objectKey()),
+                mediaTypeFromKey(result.objectKey()),
+                resultFilename(type, result.objectKey())
+        );
+    }
+
+    public void saveToLibrary(UUID userId, UUID taskId, AnalysisResultType type) {
+        AnalysisResult result = completedResult(userId, taskId, type);
+        store.saveToLibrary(result.id(), clock.instant());
+    }
+
+    public List<AnalysisLibraryItem> library(UUID userId, AnalysisResultType type) {
+        return store.findLibrary(userId, type);
+    }
+
+    public String resultFilename(AnalysisResultType type, String key) {
+        return type.name().toLowerCase(Locale.ROOT) + extensionFromKey(key);
+    }
+
+    private AnalysisResult completedResult(UUID userId, UUID taskId, AnalysisResultType type) {
+        return results(userId, taskId).stream()
                 .filter(candidate -> candidate.type() == type)
                 .filter(candidate -> candidate.status() == AnalysisResultStatus.COMPLETED)
                 .findFirst()
                 .orElseThrow(AnalysisTaskNotFoundException::new);
-        return new AnalysisImage(
-                objectStorage.get(result.objectKey()),
-                mediaTypeFromKey(result.objectKey()),
-                type.name().toLowerCase() + extensionFromKey(result.objectKey())
-        );
     }
 
     private void validate(String mediaType, long size) {
@@ -167,6 +186,6 @@ public class AnalysisTaskService {
 
     private String extensionFromKey(String key) {
         int index = key.lastIndexOf('.');
-        return index < 0 ? ".png" : key.substring(index).toLowerCase();
+        return index < 0 ? ".png" : key.substring(index).toLowerCase(Locale.ROOT);
     }
 }

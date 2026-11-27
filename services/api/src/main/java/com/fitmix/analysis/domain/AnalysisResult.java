@@ -12,6 +12,11 @@ public record AnalysisResult(
         String errorCode,
         int attemptCount,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        boolean savedToLibrary
 ) {
+    public AnalysisResult(UUID id, UUID taskId, AnalysisResultType type, AnalysisResultStatus status,
+                          String objectKey, String errorCode, int attemptCount, Instant createdAt, Instant updatedAt) {
+        this(id, taskId, type, status, objectKey, errorCode, attemptCount, createdAt, updatedAt, false);
+    }
 }

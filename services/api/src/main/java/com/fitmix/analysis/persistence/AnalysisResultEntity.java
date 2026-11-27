@@ -1,5 +1,6 @@
 package com.fitmix.analysis.persistence;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -18,6 +19,8 @@ public class AnalysisResultEntity {
     private int attemptCount;
     private Instant createdAt;
     private Instant updatedAt;
+    @TableField(exist = false)
+    private boolean savedToLibrary;
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
@@ -37,4 +40,6 @@ public class AnalysisResultEntity {
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public boolean isSavedToLibrary() { return savedToLibrary; }
+    public void setSavedToLibrary(boolean savedToLibrary) { this.savedToLibrary = savedToLibrary; }
 }

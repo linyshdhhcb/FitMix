@@ -4,7 +4,9 @@ import {
   createWork,
   createAnalysisTask,
   fetchProtectedImage,
+  fetchProtectedImageBlob,
   getAnalysisTask,
+  listAnalysisLibrary,
   listAnalysisTasks,
   listWardrobe,
   listWorks,
@@ -13,6 +15,7 @@ import {
   requestCode,
   rerunAnalysisTask,
   saveSession,
+  saveAnalysisResult,
   uploadWardrobe,
   verifyCode,
 } from './api'
@@ -345,11 +348,9 @@ function analysisStatus(t, status) {
   return analysisStatusKeys[status] ? t(analysisStatusKeys[status]) : status
 }
 
-function AnalysisPreview({ label, localUrl, remoteUrl, downloadName }) {
-  const { t } = useLocale()
+function useProtectedPreview(remoteUrl, localUrl) {
   const [remotePreview, setRemotePreview] = useState(null)
   const [retry, setRetry] = useState(0)
-  const dialogRef = useRef(null)
   const currentPreview = remotePreview?.request === remoteUrl ? remotePreview : null
   const url = localUrl || currentPreview?.url
 
@@ -375,12 +376,19 @@ function AnalysisPreview({ label, localUrl, remoteUrl, downloadName }) {
     }
   }, [remoteUrl, localUrl, retry])
 
+  function retryPreview() {
+    setRemotePreview(null)
+    setRetry((count) => count + 1)
+  }
+  return { url, failed: currentPreview?.failed, retryPreview }
+}
+
+function AnalysisPreview({ label, preview, downloadName }) {
+  const { t } = useLocale()
+  const dialogRef = useRef(null)
+  const { url, failed, retryPreview } = preview
   if (!url) {
-    return currentPreview?.failed
-      ? <button type="button" className="quiet-button" onClick={() => {
-        setRemotePreview(null)
-        setRetry((count) => count + 1)
-      }}>{t('analysis.retryPreview')}</button>
+    return failed ? <button type="button" className="quiet-button" onClick={retryPreview}>{t('analysis.retryPreview')}</button>
       : <p className="analysis-preview-loading" role="status">{t('analysis.loadingPreview')}</p>
   }
 
@@ -401,6 +409,53 @@ function AnalysisPreview({ label, localUrl, remoteUrl, downloadName }) {
   </>
 }
 
+function AnalysisSourcePreview({ label, localUrl, remoteUrl }) {
+  const preview = useProtectedPreview(remoteUrl, localUrl)
+  return <AnalysisPreview label={label} preview={preview} />
+}
+
+function AnalysisResultCard({ taskId, type, result, label, hint }) {
+  const { t } = useLocale()
+  const preview = useProtectedPreview(result?.imageUrl)
+  const [saving, setSaving] = useState(false)
+  const [savedHere, setSavedHere] = useState(false)
+  const [error, setError] = useState('')
+  const saved = savedHere || result?.savedToLibrary
+  const completed = result?.status === 'COMPLETED'
+  const filename = result?.filename || type.toLowerCase()
+
+  async function saveToLibrary() {
+    setSaving(true)
+    setError('')
+    try {
+      await saveAnalysisResult(taskId, type)
+      setSavedHere(true)
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <section className="analysis-result">
+    <div className="analysis-result-header">
+      <div><h3>{label}</h3><p>{hint}</p></div>
+      {completed ? <div className="analysis-result-actions">
+        {preview.url
+          ? <a className="quiet-button" href={preview.url} download={filename}>{t('analysis.download')}</a>
+          : <button className="quiet-button" type="button" disabled>{t('analysis.download')}</button>}
+        <button className="primary-button" type="button" disabled={saving || saved} onClick={saveToLibrary}>
+          {t(saved ? 'analysis.savedToLibrary' : saving ? 'analysis.savingToLibrary' : 'analysis.saveToLibrary')}
+        </button>
+      </div> : <span className="state" title={result?.errorCode}>{analysisStatus(t, result?.status || 'PENDING')}</span>}
+    </div>
+    {result?.errorCode === 'PROVIDER_TIMEOUT' && <p className="analysis-result-error">{t('analysis.providerTimeout')}</p>}
+    {result?.errorCode === 'STYLE_MISMATCH' && <p className="analysis-result-error">{t('analysis.styleMismatch')}</p>}
+    {error && <p role="alert" className="analysis-result-error">{error}</p>}
+    {result?.imageUrl && <AnalysisPreview label={label} preview={preview} downloadName={filename} />}
+  </section>
+}
+
 function Inspector({ panelRef, task, file, previewUrl, submitting, locked, running, saving, onSave, onStart, onUpload }) {
   const { t } = useLocale()
   const filename = task?.sourceFilename || file?.name
@@ -417,7 +472,7 @@ function Inspector({ panelRef, task, file, previewUrl, submitting, locked, runni
     </div>
     {filename ? <>
       <div className="analysis-source">
-        <AnalysisPreview key={task?.sourceUrl || previewUrl} label={t('analysis.source')} localUrl={previewUrl} remoteUrl={task?.sourceUrl} />
+        <AnalysisSourcePreview key={task?.sourceUrl || previewUrl} label={t('analysis.source')} localUrl={previewUrl} remoteUrl={task?.sourceUrl} />
         <div className="analysis-source-meta">
           <span>{filename}</span>
           <small>{mediaType?.split('/')[1]?.toUpperCase()} · {new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(Math.max(0.1, size / 1024))} KB</small>
@@ -436,22 +491,9 @@ function Inspector({ panelRef, task, file, previewUrl, submitting, locked, runni
       <Icon name="upload" size={20} /><span>{t('analysis.choosePerson')}</span><small>JPG · PNG · WebP</small>
     </button>}
     {task && <div className="analysis-results">
-      {analysisOutputs.map(([type, labelKey, hintKey]) => {
-        const result = task.results?.find((item) => item.type === type)
-        const label = t(labelKey)
-        return <section className="analysis-result" key={type}>
-          <div className="analysis-result-header">
-            <div><h3>{label}</h3><p>{t(hintKey)}</p></div>
-            <span className={result?.status === 'COMPLETED' ? 'state ready' : 'state'} title={result?.errorCode}>
-              {analysisStatus(t, result?.status || 'PENDING')}
-            </span>
-          </div>
-          {result?.errorCode === 'PROVIDER_TIMEOUT' && <p className="analysis-result-error">{t('analysis.providerTimeout')}</p>}
-          {result?.errorCode === 'STYLE_MISMATCH' && <p className="analysis-result-error">{t('analysis.styleMismatch')}</p>}
-          {result?.imageUrl && <AnalysisPreview key={result.imageUrl} label={label} remoteUrl={result.imageUrl}
-            downloadName={type.toLowerCase()} />}
-        </section>
-      })}
+      {analysisOutputs.map(([type, labelKey, hintKey]) => <AnalysisResultCard key={`${task.id}:${type}`}
+        taskId={task.id} type={type} result={task.results?.find((item) => item.type === type)}
+        label={t(labelKey)} hint={t(hintKey)} />)}
     </div>}
   </aside>
 }
@@ -533,6 +575,14 @@ function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources, onStage
     event.target.value = ''
   }
 
+  function chooseLibraryItem(role, item, blob) {
+    const file = new File([blob], item.filename, { type: blob.type })
+    const thumbnailUrl = URL.createObjectURL(blob)
+    setSlots((current) => ({ ...current, [role]: { file, title: item.sourceFilename, thumbnailUrl } }))
+    onStageImage(thumbnailUrl)
+    setActivePicker(null)
+  }
+
   function chooseCatalog(role, item) {
     const materialKind = role.toLowerCase() === 'garment' ? 'costume' : role.toLowerCase() === 'face' ? 'character' : role.toLowerCase()
     const thumbnailUrl = localMaterialUrl(materialKind, 'covers', item.thumbnailUrl)
@@ -551,13 +601,97 @@ function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources, onStage
       <button className="slot-preview" onClick={() => setActivePicker(role)} aria-label={t('catalog.dialogTitle', { role: label })}><div className="slot-preview-media">{selected?.thumbnailUrl ? <img src={selected.thumbnailUrl} alt="" /> : <Icon name={role === 'garment' ? 'hanger' : role === 'background' ? 'image' : 'spark'} size={25} />}</div><span>{selected ? t('studio.change') : t('studio.choose')}</span></button>
       <div className="slot-title-row"><h3>{label}</h3></div><p>{selected ? (selected.title || t('studio.selectedTitle')) : t(hintKey)}</p>{selected && <span className="slot-selected"><Icon name="check" size={13} />{t('studio.selected')}</span>}
     </article> })}</div><label className="prompt-field"><span>{t('studio.prompt')} <small>{t('studio.optional')}</small></span><textarea value={prompt} onChange={(event) => { setPromptEdited(true); setPrompt(event.target.value) }} rows="3" /></label><div className="studio-footer"><span>{t('studio.selectedCount', { count: selectedCount })}</span><button className="primary-button" disabled={!selectedCount || busy} onClick={() => onGenerate(slots, prompt)}>{busy ? t('studio.generating') : t('studio.generate')}<Icon name="arrow" /></button></div></section><aside className="studio-side"><p className="eyebrow">WORKFLOW</p><div className="workflow-list"><div className="workflow-step active"><b>01</b><span>{t('studio.workflow')}<small>{t('studio.workflowHint')}</small></span></div><div className="workflow-step"><b>02</b><span>{t('studio.model')}<small>gpt-image-2</small></span></div><div className="workflow-step"><b>03</b><span>{t('studio.saveWork')}<small>{t('studio.editExport')}</small></span></div></div><div className="studio-note"><span>⌁</span><p>{t('studio.note')}</p></div></aside></div>
-    {activePicker && <MaterialPickerDialog role={activePicker} label={t(studioSlots.find(([role]) => role === activePicker)?.[1] || 'role.background')} catalog={catalogs[activePicker.toUpperCase()]} error={catalogErrors[activePicker.toUpperCase()]} filter={filters[activePicker.toUpperCase()]} selectedId={slots[activePicker]?.catalogId} wardrobe={activePicker === 'garment' ? wardrobe : []} wardrobeImages={images} onFilter={(value) => setFilters((current) => ({ ...current, [activePicker.toUpperCase()]: value }))} onSelect={(item) => chooseCatalog(activePicker, item)} onWardrobeSelect={chooseWardrobe} onLocal={(event) => chooseFile(activePicker, event)} onClose={() => setActivePicker(null)} />}
+    {activePicker && <MaterialPickerDialog role={activePicker} label={t(studioSlots.find(([role]) => role === activePicker)?.[1] || 'role.background')} catalog={catalogs[activePicker.toUpperCase()]} error={catalogErrors[activePicker.toUpperCase()]} filter={filters[activePicker.toUpperCase()]} selectedId={slots[activePicker]?.catalogId} wardrobe={activePicker === 'garment' ? wardrobe : []} wardrobeImages={images} onFilter={(value) => setFilters((current) => ({ ...current, [activePicker.toUpperCase()]: value }))} onSelect={(item) => chooseCatalog(activePicker, item)} onWardrobeSelect={chooseWardrobe} onLibrarySelect={chooseLibraryItem} onLocal={(event) => chooseFile(activePicker, event)} onClose={() => setActivePicker(null)} />}
   </main>
 }
 
-function MaterialPickerDialog({ role, label, catalog, error, filter, selectedId, wardrobe, wardrobeImages, onFilter, onSelect, onWardrobeSelect, onLocal, onClose }) {
+function MaterialPickerDialog({ role, label, catalog, error, filter, selectedId, wardrobe, wardrobeImages,
+  onFilter, onSelect, onWardrobeSelect, onLibrarySelect, onLocal, onClose }) {
   const { t } = useLocale()
-  return <div className="material-picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="material-picker" role="dialog" aria-modal="true" aria-labelledby="material-picker-title"><div className="material-picker-head"><div><p className="eyebrow">MATERIAL SELECTOR / {role.toUpperCase()}</p><h2 id="material-picker-title">{t('catalog.dialogTitle', { role: label })}</h2></div><button className="icon-button" onClick={onClose} aria-label={t('catalog.close')}><Icon name="close" /></button></div><div className="material-picker-local"><span>{t('studio.local')}</span><label className="quiet-button">{t('studio.addLocal')}<input type="file" accept="image/*" hidden onChange={onLocal} /></label></div>{role === 'garment' && wardrobe.length > 0 && <div className="material-picker-section"><p className="picker-section-title">{t('wardrobe.title')}</p><div className="catalog-grid picker-wardrobe-grid">{wardrobe.map((item) => <button className="catalog-item" key={item.id} onClick={() => onWardrobeSelect(item)}><img src={wardrobeImages[item.id]} alt={item.originalFilename} /><span>{item.originalFilename}</span></button>)}</div></div>}{catalog ? <div className="material-picker-section"><p className="picker-section-title">{t('studio.catalogTitle', { count: catalog.items.length })}</p><CatalogPicker role={role.toUpperCase()} catalog={catalog} filter={filter} error={error} selectedId={selectedId} onFilter={onFilter} onSelect={onSelect} /></div> : <div className="catalog-status">{error ? t('studio.catalogError') : t('studio.loadingCatalog')}</div>}</section></div>
+  return <div className="material-picker-backdrop" role="presentation" onMouseDown={(event) => {
+    if (event.target === event.currentTarget) onClose()
+  }}>
+    <section className="material-picker" role="dialog" aria-modal="true" aria-labelledby="material-picker-title">
+      <div className="material-picker-head">
+        <h2 id="material-picker-title">{t('catalog.dialogTitle', { role: label })}</h2>
+        <button className="icon-button" type="button" onClick={onClose} aria-label={t('catalog.close')}><Icon name="close" /></button>
+      </div>
+      <div className="material-picker-local">
+        <span>{t('studio.local')}</span>
+        <label className="quiet-button">{t('studio.addLocal')}<input type="file" accept="image/*" hidden onChange={onLocal} /></label>
+      </div>
+      {role !== 'face' && <PersonalAnalysisLibrary key={role} role={role} onSelect={onLibrarySelect} />}
+      {role === 'garment' && wardrobe.length > 0 && <div className="material-picker-section">
+        <p className="picker-section-title">{t('wardrobe.title')}</p>
+        <div className="catalog-grid picker-wardrobe-grid">{wardrobe.map((item) => <button className="catalog-item"
+          type="button" key={item.id} onClick={() => onWardrobeSelect(item)}>
+          <img src={wardrobeImages[item.id]} alt="" /><span>{item.originalFilename}</span>
+        </button>)}</div>
+      </div>}
+      {role !== 'background' && (catalog ? <div className="material-picker-section">
+        <p className="picker-section-title">{t('studio.catalogTitle', { count: catalog.items.length })}</p>
+        <CatalogPicker role={role.toUpperCase()} catalog={catalog} filter={filter} error={error}
+          selectedId={selectedId} onFilter={onFilter} onSelect={onSelect} />
+      </div> : <div className="catalog-status">{error ? t('studio.catalogError') : t('studio.loadingCatalog')}</div>)}
+    </section>
+  </div>
+}
+
+function PersonalAnalysisLibrary({ role, onSelect }) {
+  const { t } = useLocale()
+  const [items, setItems] = useState(null)
+  const [limit, setLimit] = useState(12)
+  const [error, setError] = useState('')
+  const [choosing, setChoosing] = useState(false)
+  const selection = useRef(null)
+
+  useEffect(() => {
+    let disposed = false
+    listAnalysisLibrary(role.toUpperCase())
+      .then((data) => { if (!disposed) setItems(data) })
+      .catch((failure) => { if (!disposed) setError(failure.message) })
+    return () => { disposed = true; selection.current?.abort() }
+  }, [role])
+
+  async function choose(item, previewUrl) {
+    const controller = new AbortController()
+    selection.current = controller
+    setChoosing(true)
+    setError('')
+    try {
+      const blob = previewUrl
+        ? await (await fetch(previewUrl, { signal: controller.signal })).blob()
+        : await fetchProtectedImageBlob(item.imageUrl, controller.signal)
+      if (!controller.signal.aborted) onSelect(role, item, blob)
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure.message)
+    } finally {
+      if (!controller.signal.aborted) setChoosing(false)
+    }
+  }
+
+  return <section className="material-picker-section">
+    <h3 className="picker-section-title">{t('analysis.personalLibrary')}</h3>
+    {error && <p className="catalog-status" role="alert">{error}</p>}
+    {!items && !error && <p className="catalog-status" role="status">{t('catalog.loading')}</p>}
+    {items?.length === 0 && <p className="catalog-status">{t('analysis.libraryEmpty')}</p>}
+    {items?.length > 0 && <div className="catalog-grid picker-wardrobe-grid">
+      {items.slice(0, limit).map((item) => <PersonalAnalysisMaterial key={item.id} item={item}
+        disabled={choosing} onSelect={choose} />)}
+    </div>}
+    {items?.length > limit && <button className="catalog-load-more" type="button" onClick={() => setLimit(limit + 12)}>
+      {t('studio.loadMore', { shown: limit, total: items.length })}
+    </button>}
+  </section>
+}
+
+function PersonalAnalysisMaterial({ item, disabled, onSelect }) {
+  const { url } = useProtectedPreview(item.imageUrl)
+  return <button className="catalog-item personal-analysis-material" type="button" disabled={disabled}
+    onClick={() => onSelect(item, url)} title={item.sourceFilename}>
+    {url ? <img src={url} alt="" /> : <Icon name="image" />}
+    <span>{item.sourceFilename}</span>
+  </button>
 }
 
 function CatalogPicker({ role, catalog, filter, error, selectedId, onFilter, onSelect }) {

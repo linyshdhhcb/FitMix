@@ -95,6 +95,17 @@ class FitMixApiApplicationTests {
                     .isInstanceOf(AnalysisTaskNotFoundException.class);
             assertThatThrownBy(() -> analysisTaskService.rerun(other.id(), taskId))
                     .isInstanceOf(AnalysisTaskNotFoundException.class);
+            assertThatThrownBy(() -> analysisTaskService.saveToLibrary(other.id(), taskId, AnalysisResultType.POSE))
+                    .isInstanceOf(AnalysisTaskNotFoundException.class);
+            assertThatThrownBy(() -> analysisTaskService.saveToLibrary(owner.id(), taskId, AnalysisResultType.GARMENT))
+                    .isInstanceOf(AnalysisTaskNotFoundException.class);
+            analysisTaskService.saveToLibrary(owner.id(), taskId, AnalysisResultType.POSE);
+            analysisTaskService.saveToLibrary(owner.id(), taskId, AnalysisResultType.POSE);
+            assertThat(analysisTaskService.results(owner.id(), taskId)).allMatch(AnalysisResult::savedToLibrary);
+            assertThat(analysisTaskService.library(owner.id(), AnalysisResultType.POSE))
+                    .singleElement().satisfies(item -> assertThat(item.taskId()).isEqualTo(taskId));
+            assertThat(analysisTaskService.library(other.id(), AnalysisResultType.POSE)).isEmpty();
+            assertThat(analysisTaskService.library(owner.id(), AnalysisResultType.BACKGROUND)).isEmpty();
 
             AnalysisTask rerun = analysisTaskService.rerun(owner.id(), taskId);
             try {

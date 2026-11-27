@@ -1,6 +1,7 @@
 package com.fitmix.analysis.persistence;
 
 import com.fitmix.analysis.application.AnalysisTaskStore;
+import com.fitmix.analysis.domain.AnalysisLibraryItem;
 import com.fitmix.analysis.domain.AnalysisResult;
 import com.fitmix.analysis.domain.AnalysisResultStatus;
 import com.fitmix.analysis.domain.AnalysisResultType;
@@ -47,6 +48,16 @@ public class MyBatisAnalysisTaskStore implements AnalysisTaskStore {
     @Override
     public List<AnalysisResult> findResults(UUID taskId) {
         return resultMapper.findByTaskId(taskId).stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public void saveToLibrary(UUID resultId, Instant now) {
+        resultMapper.saveToLibrary(resultId, now);
+    }
+
+    @Override
+    public List<AnalysisLibraryItem> findLibrary(UUID userId, AnalysisResultType type) {
+        return resultMapper.findLibrary(userId, type.name());
     }
 
     @Override
@@ -114,7 +125,7 @@ public class MyBatisAnalysisTaskStore implements AnalysisTaskStore {
         return new AnalysisResult(
                 entity.getId(), entity.getTaskId(), AnalysisResultType.valueOf(entity.getResultType()),
                 AnalysisResultStatus.valueOf(entity.getStatus()), entity.getObjectKey(), entity.getErrorCode(),
-                entity.getAttemptCount(), entity.getCreatedAt(), entity.getUpdatedAt()
+                entity.getAttemptCount(), entity.getCreatedAt(), entity.getUpdatedAt(), entity.isSavedToLibrary()
         );
     }
 }

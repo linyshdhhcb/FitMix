@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -92,6 +94,23 @@ public class AnalysisTaskController {
         return imageResponse(taskService.sourceImage(userId(jwt), taskId));
     }
 
+    @PutMapping("/{taskId}/results/{type}/library")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void saveToLibrary(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID taskId,
+                              @PathVariable AnalysisResultType type) {
+        taskService.saveToLibrary(userId(jwt), taskId, type);
+    }
+
+    @GetMapping("/library/{type}")
+    public List<LibraryEntry> library(@AuthenticationPrincipal Jwt jwt, @PathVariable AnalysisResultType type) {
+        return taskService.library(userId(jwt), type).stream()
+                .map(item -> new LibraryEntry(item.id(), item.sourceFilename(), resultUrl(item.taskId(), type),
+                        taskService.resultFilename(type, item.objectKey()), item.savedAt()))
+                .toList();
+    }
+
+    public record LibraryEntry(UUID id, String sourceFilename, String imageUrl, String filename, Instant savedAt) { }
+
     @GetMapping("/{taskId}/results/{type}/image")
     public ResponseEntity<byte[]> image(
             @AuthenticationPrincipal Jwt jwt,
@@ -118,13 +137,18 @@ public class AnalysisTaskController {
                 results.stream().map(result -> new AnalysisResultResponse(
                         result.type(), result.status(),
                         result.status() == AnalysisResultStatus.COMPLETED
-                                ? "/api/v1/analysis-tasks/%s/results/%s/image"
-                                .formatted(task.id(), result.type())
-                                : null,
+                                ? resultUrl(task.id(), result.type()) : null,
+                        result.status() == AnalysisResultStatus.COMPLETED
+                                ? taskService.resultFilename(result.type(), result.objectKey()) : null,
+                        result.savedToLibrary(),
                         result.errorCode(), result.attemptCount()
                 )).toList(),
                 task.createdAt(), task.updatedAt()
         );
+    }
+
+    private String resultUrl(UUID taskId, AnalysisResultType type) {
+        return "/api/v1/analysis-tasks/%s/results/%s/image".formatted(taskId, type);
     }
 
     private UUID userId(Jwt jwt) {

@@ -29,7 +29,7 @@ An open-source AI fashion creation and personal wardrobe project. Pick local fac
 | Local reference library | Implemented | Face, garment and pose references are served from the repository; upload a custom background |
 | Outfit studio | Implemented | Select references and send them together to an image model |
 | Save clothing to wardrobe | Basic flow | Upload clothing photos to a personal wardrobe |
-| Image analysis | Implemented | Generate garment, pose and background references in parallel, then reopen saved results and source images from analysis history |
+| Image analysis | Implemented | Generate garment, pose and background references in parallel. Reopen past tasks, download results, or save them to the matching personal library in Outfit Studio. |
 | Works | Implemented | Open a work to inspect its reference images, prompt, provider/model and generated image metadata |
 | Internationalization | Implemented | English, Simplified Chinese, Traditional Chinese and Japanese |
 

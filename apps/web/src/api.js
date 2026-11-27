@@ -116,6 +116,10 @@ export const getAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${ta
 export const rerunAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${taskId}/rerun`, { method: 'POST' })
 
 export const listAnalysisTasks = (page) => apiFetch(`/api/v1/analysis-tasks?page=${page}`)
+export const saveAnalysisResult = (taskId, type) => apiFetch(
+  `/api/v1/analysis-tasks/${taskId}/results/${type}/library`, { method: 'PUT' },
+)
+export const listAnalysisLibrary = (type) => apiFetch(`/api/v1/analysis-tasks/library/${type}`)
 
 export const listWorks = () => apiFetch('/api/v1/works')
 
@@ -126,10 +130,14 @@ export const createWork = (formData) => apiFetch('/api/v1/works', {
 
 export const getMaterialCatalog = (slot, adult = false) => apiFetch(`/api/v1/material-catalogs/${slot}?adult=${adult}`)
 
-export async function fetchProtectedImage(url, signal) {
+export async function fetchProtectedImageBlob(url, signal) {
   const response = await sessionFetch(url, { signal })
   if (!response.ok) throw new Error(translate('api.imageUnavailable'))
-  return URL.createObjectURL(await response.blob())
+  return response.blob()
+}
+
+export async function fetchProtectedImage(url, signal) {
+  return URL.createObjectURL(await fetchProtectedImageBlob(url, signal))
 }
 
 export async function logout() {

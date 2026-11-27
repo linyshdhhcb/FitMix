@@ -1,5 +1,6 @@
 package com.fitmix.analysis.application;
 
+import com.fitmix.analysis.domain.AnalysisLibraryItem;
 import com.fitmix.analysis.domain.AnalysisResult;
 import com.fitmix.analysis.domain.AnalysisResultStatus;
 import com.fitmix.analysis.domain.AnalysisResultType;
@@ -231,6 +232,16 @@ class AnalysisTaskWorkerTests {
         @Override
         public List<AnalysisResult> findResults(UUID taskId) {
             return List.copyOf(results);
+        }
+
+        @Override
+        public void saveToLibrary(UUID resultId, Instant now) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<AnalysisLibraryItem> findLibrary(UUID userId, AnalysisResultType type) {
+            return List.of();
         }
 
         @Override

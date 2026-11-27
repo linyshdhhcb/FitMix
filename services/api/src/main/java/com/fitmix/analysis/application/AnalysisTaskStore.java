@@ -1,6 +1,7 @@
 package com.fitmix.analysis.application;
 
 import com.fitmix.analysis.domain.AnalysisResult;
+import com.fitmix.analysis.domain.AnalysisLibraryItem;
 import com.fitmix.analysis.domain.AnalysisResultType;
 import com.fitmix.analysis.domain.AnalysisTask;
 import com.fitmix.analysis.domain.AnalysisTaskStatus;
@@ -20,6 +21,10 @@ public interface AnalysisTaskStore {
     List<AnalysisTask> findByUserId(UUID userId, int limit, long offset);
 
     List<AnalysisResult> findResults(UUID taskId);
+
+    void saveToLibrary(UUID resultId, Instant now);
+
+    List<AnalysisLibraryItem> findLibrary(UUID userId, AnalysisResultType type);
 
     boolean markProcessing(UUID taskId, Instant now);
 
