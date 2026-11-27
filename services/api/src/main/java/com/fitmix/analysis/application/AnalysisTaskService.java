@@ -13,6 +13,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
@@ -95,6 +96,17 @@ public class AnalysisTaskService {
     public AnalysisTask get(UUID userId, UUID taskId) {
         return store.findByIdAndUserId(taskId, userId)
                 .orElseThrow(AnalysisTaskNotFoundException::new);
+    }
+
+    @Transactional
+    public AnalysisTask rerun(UUID userId, UUID taskId) {
+        AnalysisTask original = get(userId, taskId);
+        if (original.status() == AnalysisTaskStatus.PENDING || original.status() == AnalysisTaskStatus.PROCESSING) {
+            throw new InvalidAnalysisImageException("请等待当前解析结束后再重新解析");
+        }
+        byte[] content = objectStorage.get(original.sourceObjectKey());
+        return create(userId, original.sourceFilename(), original.mediaType(),
+                content.length, new ByteArrayInputStream(content));
     }
 
     public List<AnalysisResult> results(UUID userId, UUID taskId) {

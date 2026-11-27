@@ -11,6 +11,7 @@ import {
   logout,
   readSession,
   requestCode,
+  rerunAnalysisTask,
   saveSession,
   uploadWardrobe,
   verifyCode,
@@ -213,10 +214,10 @@ function Studio({ session, onLogout }) {
   }
 
   async function startAnalysis() {
-    if (!file || analysisLocked || analysisRunning) return
+    if ((!file && !task) || analysisLocked || analysisRunning) return
     setAnalysisSubmitting(true)
     try {
-      setTask(await createAnalysisTask(file))
+      setTask(await (task ? rerunAnalysisTask(task.id) : createAnalysisTask(file)))
       setHistoryPage(0)
       setNotice('')
     } catch (error) {
@@ -423,10 +424,10 @@ function Inspector({ panelRef, task, file, previewUrl, submitting, locked, runni
         </div>
       </div>
       <div className="analysis-panel-actions">
-        {file && <button type="button" className="primary-button" disabled={locked || running || saving} onClick={onStart}>
+        <button type="button" className="primary-button" disabled={locked || running || saving} onClick={onStart}>
           {t(task ? 'analysis.restart' : 'analysis.start')}<Icon name="arrow" />
-        </button>}
-        <button type="button" className={file ? 'quiet-button' : 'primary-button'} disabled={locked} onClick={onUpload}>{t('analysis.changeImage')}</button>
+        </button>
+        <button type="button" className="quiet-button" disabled={locked} onClick={onUpload}>{t('analysis.changeImage')}</button>
         {file && <button type="button" className="quiet-button" disabled={locked || saving} onClick={onSave}>
           <Icon name="hanger" />{t('analysis.saveWardrobe')}
         </button>}
@@ -445,6 +446,8 @@ function Inspector({ panelRef, task, file, previewUrl, submitting, locked, runni
               {analysisStatus(t, result?.status || 'PENDING')}
             </span>
           </div>
+          {result?.errorCode === 'PROVIDER_TIMEOUT' && <p className="analysis-result-error">{t('analysis.providerTimeout')}</p>}
+          {result?.errorCode === 'STYLE_MISMATCH' && <p className="analysis-result-error">{t('analysis.styleMismatch')}</p>}
           {result?.imageUrl && <AnalysisPreview key={result.imageUrl} label={label} remoteUrl={result.imageUrl}
             downloadName={type.toLowerCase()} />}
         </section>

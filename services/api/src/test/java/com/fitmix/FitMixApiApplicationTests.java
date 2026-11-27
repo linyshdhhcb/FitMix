@@ -93,6 +93,19 @@ class FitMixApiApplicationTests {
                     .containsExactly(result);
             assertThatThrownBy(() -> analysisTaskService.sourceImage(other.id(), taskId))
                     .isInstanceOf(AnalysisTaskNotFoundException.class);
+            assertThatThrownBy(() -> analysisTaskService.rerun(other.id(), taskId))
+                    .isInstanceOf(AnalysisTaskNotFoundException.class);
+
+            AnalysisTask rerun = analysisTaskService.rerun(owner.id(), taskId);
+            try {
+                assertThat(rerun.id()).isNotEqualTo(taskId);
+                assertThat(analysisTaskService.sourceImage(owner.id(), rerun.id()).content()).containsExactly(source);
+                assertThat(analysisTaskService.get(owner.id(), taskId).status()).isEqualTo(AnalysisTaskStatus.COMPLETED);
+                assertThat(analysisTaskService.results(owner.id(), rerun.id()))
+                        .hasSize(3).allMatch(item -> item.status() == AnalysisResultStatus.PENDING);
+            } finally {
+                objectStorage.delete(rerun.sourceObjectKey());
+            }
         } finally {
             objectStorage.delete(sourceKey);
             objectStorage.delete(resultKey);

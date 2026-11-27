@@ -143,7 +143,7 @@ npm run build
 | メール認証コードと検証 | `POST /api/v1/auth/email/code`、`POST /api/v1/auth/email/verify` |
 | トークン更新とログアウト | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | ワードローブ | `/api/v1/wardrobe/items` |
-| 画像解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}` |
+| 画像解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}`、`POST /api/v1/analysis-tasks/{taskId}/rerun` |
 | 作品と生成詳細 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## ディレクトリ構成

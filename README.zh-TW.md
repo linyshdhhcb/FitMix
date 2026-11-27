@@ -143,7 +143,7 @@ npm run build
 | 電子郵件驗證碼與驗證 | `POST /api/v1/auth/email/code`、`POST /api/v1/auth/email/verify` |
 | 更新工作階段與登出 | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | 衣櫥 | `/api/v1/wardrobe/items` |
-| 圖片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}` |
+| 圖片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}`、`POST /api/v1/analysis-tasks/{taskId}/rerun` |
 | 作品與生成詳情 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## 專案結構

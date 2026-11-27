@@ -70,6 +70,14 @@ public class AnalysisTaskController {
         }
     }
 
+    @PostMapping("/{taskId}/rerun")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public AnalysisTaskResponse rerun(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID taskId) {
+        UUID userId = userId(jwt);
+        AnalysisTask task = taskService.rerun(userId, taskId);
+        return toResponse(task, taskService.results(userId, task.id()));
+    }
+
     @GetMapping("/{taskId}")
     public AnalysisTaskResponse get(
             @AuthenticationPrincipal Jwt jwt,

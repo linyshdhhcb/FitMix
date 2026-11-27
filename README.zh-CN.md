@@ -143,7 +143,7 @@ npm run build
 | 邮箱验证码与验证 | `POST /api/v1/auth/email/code`、`POST /api/v1/auth/email/verify` |
 | 刷新会话与退出 | `POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/logout` |
 | 衣橱 | `/api/v1/wardrobe/items` |
-| 图片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}` |
+| 图片解析 | `POST /api/v1/analysis-tasks`、`GET /api/v1/analysis-tasks?page=0&size=12`、`GET /api/v1/analysis-tasks/{taskId}`、`POST /api/v1/analysis-tasks/{taskId}/rerun` |
 | 作品与生成详情 | `/api/v1/works`、`/api/v1/works/{workId}/image`、`/api/v1/works/{workId}/references/{role}/image` |
 
 ## 项目结构

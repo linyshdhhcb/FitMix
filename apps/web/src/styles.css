@@ -315,6 +315,7 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
 .analysis-result-header h3, .analysis-result-header p { margin: 0; }
 .analysis-result-header h3 { font-size: 15px; }
 .analysis-result-header .state { text-align: end; }
+.analysis-result-error { margin: 8px 0 0; color: #f1c1bc; font-size: 12px; }
 .analysis-result .analysis-preview, .analysis-result .quiet-button { margin-top: 10px; }
 .analysis-preview { display: block; width: 100%; border: 1px solid #47748f; padding: 0; overflow: hidden; background: #0a2439; }
 .analysis-preview img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: contain; }

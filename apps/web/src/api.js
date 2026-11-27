@@ -113,6 +113,7 @@ export const createAnalysisTask = (file) => {
 }
 
 export const getAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${taskId}`)
+export const rerunAnalysisTask = (taskId) => apiFetch(`/api/v1/analysis-tasks/${taskId}/rerun`, { method: 'POST' })
 
 export const listAnalysisTasks = (page) => apiFetch(`/api/v1/analysis-tasks?page=${page}`)
 

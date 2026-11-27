@@ -143,7 +143,7 @@ Protected endpoints use JWT authentication.
 | Email code and verification | `POST /api/v1/auth/email/code`, `POST /api/v1/auth/email/verify` |
 | Refresh and sign out | `POST /api/v1/auth/token/refresh`, `POST /api/v1/auth/logout` |
 | Wardrobe | `/api/v1/wardrobe/items` |
-| Image analysis | `POST /api/v1/analysis-tasks`, `GET /api/v1/analysis-tasks?page=0&size=12`, `GET /api/v1/analysis-tasks/{taskId}` |
+| Image analysis | `POST /api/v1/analysis-tasks`, `GET /api/v1/analysis-tasks?page=0&size=12`, `GET /api/v1/analysis-tasks/{taskId}`, `POST /api/v1/analysis-tasks/{taskId}/rerun` |
 | Works and generation details | `/api/v1/works`, `/api/v1/works/{workId}/image`, `/api/v1/works/{workId}/references/{role}/image` |
 
 ## Repository layout
