@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="apps/web/public/fitmix-logo.svg" alt="FitMix 標誌" width="96" />
+
 # FitMix
 
 **將衣櫥素材帶進新的畫面。**
@@ -48,6 +50,16 @@
 | 我的衣櫥 | 作品管理 |
 | --- | --- |
 | ![FitMix 衣櫥](docs/screenshots/05-wardrobe.jpg) | ![FitMix 作品](docs/screenshots/06-works.jpg) |
+
+### 新增完整頁面截圖
+
+| 最新作品頁面 | 最新衣櫥頁面 |
+| --- | --- |
+| ![FitMix 作品頁面](docs/screenshots/07-works-current.png) | ![FitMix 衣櫥頁面](docs/screenshots/08-wardrobe-current.png) |
+
+| 圖片解析頁面 | 圖片解析紀錄 |
+| --- | --- |
+| ![FitMix 圖片解析](docs/screenshots/09-image-analysis-current.png) | ![FitMix 圖片解析紀錄](docs/screenshots/10-image-analysis-history.png) |
 
 ## 技術架構
 

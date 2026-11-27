@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="apps/web/public/fitmix-logo.svg" alt="FitMix ロゴ" width="96" />
+
 # FitMix
 
 **ワードローブのアイテムを、新しいビジュアルへ。**
@@ -48,6 +50,16 @@
 | ワードローブ | 作品一覧 |
 | --- | --- |
 | ![FitMix ワードローブ](docs/screenshots/05-wardrobe.jpg) | ![FitMix 作品](docs/screenshots/06-works.jpg) |
+
+### 追加の全体画面キャプチャ
+
+| 最新の作品一覧 | 最新のワードローブ |
+| --- | --- |
+| ![FitMix 作品一覧](docs/screenshots/07-works-current.png) | ![FitMix ワードローブ](docs/screenshots/08-wardrobe-current.png) |
+
+| 画像解析画面 | 画像解析履歴 |
+| --- | --- |
+| ![FitMix 画像解析](docs/screenshots/09-image-analysis-current.png) | ![FitMix 画像解析履歴](docs/screenshots/10-image-analysis-history.png) |
 
 ## 技術スタック
 

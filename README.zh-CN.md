@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="apps/web/public/fitmix-logo.svg" alt="FitMix 标志" width="96" />
+
 # FitMix · 搭搭
 
 **把衣橱素材带进新的画面。**
@@ -48,6 +50,16 @@
 | 我的衣橱 | 作品管理 |
 | --- | --- |
 | ![FitMix 衣橱](docs/screenshots/05-wardrobe.jpg) | ![FitMix 作品](docs/screenshots/06-works.jpg) |
+
+### 新增整页截图
+
+| 最新作品页面 | 最新衣橱页面 |
+| --- | --- |
+| ![FitMix 作品页面](docs/screenshots/07-works-current.png) | ![FitMix 衣橱页面](docs/screenshots/08-wardrobe-current.png) |
+
+| 图片解析页面 | 图片解析记录 |
+| --- | --- |
+| ![FitMix 图片解析](docs/screenshots/09-image-analysis-current.png) | ![FitMix 图片解析记录](docs/screenshots/10-image-analysis-history.png) |
 
 ## 技术栈
 

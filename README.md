@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="apps/web/public/fitmix-logo.svg" alt="FitMix logo" width="96" />
+
 # FitMix
 
 **Bring your wardrobe into a new frame.**
@@ -48,6 +50,16 @@ Screenshots below show the running desktop Web application as full-page captures
 | Wardrobe | Works |
 | --- | --- |
 | ![FitMix wardrobe](docs/screenshots/05-wardrobe.jpg) | ![FitMix works](docs/screenshots/06-works.jpg) |
+
+### Additional full-page captures
+
+| Latest works | Latest wardrobe |
+| --- | --- |
+| ![FitMix works with saved items](docs/screenshots/07-works-current.png) | ![FitMix wardrobe with saved items](docs/screenshots/08-wardrobe-current.png) |
+
+| Latest image analysis | Image analysis history |
+| --- | --- |
+| ![FitMix image analysis](docs/screenshots/09-image-analysis-current.png) | ![FitMix image analysis history](docs/screenshots/10-image-analysis-history.png) |
 
 ## Technology
 
