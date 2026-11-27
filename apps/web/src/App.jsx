@@ -31,6 +31,7 @@ function Icon({ name, size = 18 }) {
     settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1A1.7 1.7 0 0 0 8 15a1.7 1.7 0 0 0-1.6-1H6v-2.6h.4A1.7 1.7 0 0 0 8 10a1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2H15V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14h-.2a1.7 1.7 0 0 0-1.6 1Z" /></>,
     plus: <><path d="M12 5v14M5 12h14" /></>,
     upload: <><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M5 20h14" /></>,
+    download: <><path d="M12 4v12" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></>,
     arrow: <><path d="M5 12h13" /><path d="m13 6 6 6-6 6" /></>,
     check: <path d="m5 12 4 4L19 6" />,
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
@@ -383,6 +384,14 @@ function useProtectedPreview(remoteUrl, localUrl) {
   return { url, failed: currentPreview?.failed, retryPreview }
 }
 
+function AnalysisDownload({ url, filename }) {
+  const { t } = useLocale()
+  const content = <><Icon name="download" size={16} />{t('analysis.download')}</>
+  return url
+    ? <a className="quiet-button analysis-download" href={url} download={filename}>{content}</a>
+    : <button className="quiet-button analysis-download" type="button" disabled>{content}</button>
+}
+
 function AnalysisPreview({ label, preview, downloadName }) {
   const { t } = useLocale()
   const dialogRef = useRef(null)
@@ -400,7 +409,7 @@ function AnalysisPreview({ label, preview, downloadName }) {
     <dialog className="analysis-preview-dialog" ref={dialogRef} aria-label={label}>
       <header>
         <strong>{label}</strong>
-        {downloadName && <a className="quiet-button" href={url} download={downloadName}>{t('analysis.download')}</a>}
+        {downloadName && <AnalysisDownload url={url} filename={downloadName} />}
         <button className="icon-button" type="button" onClick={() => dialogRef.current.close()}
           aria-label={t('catalog.close')}><Icon name="close" /></button>
       </header>
@@ -441,9 +450,7 @@ function AnalysisResultCard({ taskId, type, result, label, hint }) {
     <div className="analysis-result-header">
       <div><h3>{label}</h3><p>{hint}</p></div>
       {completed ? <div className="analysis-result-actions">
-        {preview.url
-          ? <a className="quiet-button" href={preview.url} download={filename}>{t('analysis.download')}</a>
-          : <button className="quiet-button" type="button" disabled>{t('analysis.download')}</button>}
+        <AnalysisDownload url={preview.url} filename={filename} />
         <button className="primary-button" type="button" disabled={saving || saved} onClick={saveToLibrary}>
           {t(saved ? 'analysis.savedToLibrary' : saving ? 'analysis.savingToLibrary' : 'analysis.saveToLibrary')}
         </button>
