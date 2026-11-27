@@ -78,7 +78,7 @@ function AuthScreen({ onAuthenticated }) {
   return <main className="auth-screen">
     <div className="auth-noise" />
     <LanguageSelect className="auth-language" />
-    <div className="auth-mark"><span>FM</span><small>FITMIX / DARKROOM</small></div>
+    <div className="auth-mark"><img src="/fitmix-logo.svg" alt="" /><small>FITMIX / DARKROOM</small></div>
     <section className="auth-card">
       <p className="eyebrow">{t('auth.eyebrow')}</p>
       <h1>{t('auth.title').split('|')[0]}<br /><em>{t('auth.title').split('|')[1]}</em></h1>
@@ -300,7 +300,7 @@ function Studio({ session, onLogout }) {
 
   return <div className={`app-shell app-view-${activeView}`}>
     <div className="stage"><img className="stage-image" src={(activeView === 'analysis' ? previewUrl : stageImage) || fallbackStage} alt={t('analysis.source')} /></div>
-    <header className="topbar"><div className="brand"><span>FitMix</span><small>{t('brand.darkroom')}</small></div><nav className="top-nav" aria-label={t('nav.main')}><button className={activeView === 'analysis' ? 'active' : ''} onClick={() => setActiveView('analysis')}>{t('nav.analysis')}</button><button className={activeView === 'studio' ? 'active' : ''} onClick={() => setActiveView('studio')}>{t('nav.studio')}</button><button className={activeView === 'wardrobe' ? 'active' : ''} onClick={() => setActiveView('wardrobe')}>{t('nav.wardrobe')}</button><button className={activeView === 'works' ? 'active' : ''} onClick={() => setActiveView('works')}>{t('nav.works')}</button></nav><div className="top-status"><span className="model-status-label">{t('status.model')}</span><b className="model-status-value">● {t('status.connected')}</b><LanguageSelect className="top-language" /><button className="profile-exit" onClick={async () => { await logout(); onLogout() }} aria-label={t('action.logout')}>{t('action.logout')}</button></div></header>
+    <header className="topbar"><div className="brand"><img src="/fitmix-logo.svg" alt="" /><span>FitMix</span><small>{t('brand.darkroom')}</small></div><nav className="top-nav" aria-label={t('nav.main')}><button className={activeView === 'analysis' ? 'active' : ''} onClick={() => setActiveView('analysis')}>{t('nav.analysis')}</button><button className={activeView === 'studio' ? 'active' : ''} onClick={() => setActiveView('studio')}>{t('nav.studio')}</button><button className={activeView === 'wardrobe' ? 'active' : ''} onClick={() => setActiveView('wardrobe')}>{t('nav.wardrobe')}</button><button className={activeView === 'works' ? 'active' : ''} onClick={() => setActiveView('works')}>{t('nav.works')}</button></nav><div className="top-status"><span className="model-status-label">{t('status.model')}</span><b className="model-status-value">● {t('status.connected')}</b><LanguageSelect className="top-language" /><button className="profile-exit" onClick={async () => { await logout(); onLogout() }} aria-label={t('action.logout')}>{t('action.logout')}</button></div></header>
     <div className="workspace">
       <aside className="rail" aria-label={t('nav.main')}>
         <button className="rail-button rail-origin active" onClick={() => setActiveView('analysis')} aria-label={t('nav.original')}>◉</button>
