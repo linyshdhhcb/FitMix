@@ -1,5 +1,6 @@
 package com.fitmix.provider.adapter.openai;
 
+import com.fitmix.provider.application.ImageProviderTimeoutException;
 import com.fitmix.provider.domain.GenerationBackground;
 import com.fitmix.provider.domain.GenerationCommand;
 import com.fitmix.provider.domain.GenerationOperation;
@@ -26,12 +27,14 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenAiImageProviderAdapterTests {
     private HttpServer server;
     private CapturedRequest captured;
     private OpenAiImageProviderAdapter adapter;
+    private int responseStatus = 200;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -72,7 +75,9 @@ class OpenAiImageProviderAdapterTests {
     void sendsStoredReferenceImageAsMultipartEdit() {
         ResolvedGenerationCommand command = resolved(
                 GenerationOperation.EDIT,
-                List.of(new ReferenceImage("source/image.png", "image/png", ReferenceImageRole.SOURCE))
+                List.of(new ReferenceImage("source/image.png", "image/png", ReferenceImageRole.SOURCE),
+                        ReferenceImage.inline("style-bytes".getBytes(StandardCharsets.US_ASCII),
+                                "image/jpeg", ReferenceImageRole.STYLE))
         );
 
         adapter.generate(command);
@@ -81,8 +86,18 @@ class OpenAiImageProviderAdapterTests {
         assertTrue(captured.contentType().startsWith("multipart/form-data"));
         assertTrue(captured.body().contains("name=\"image[]\""));
         assertTrue(captured.body().contains("filename=\"source.png\""));
+        assertTrue(captured.body().indexOf("filename=\"source.png\"")
+                < captured.body().indexOf("filename=\"style.jpg\""));
+        assertTrue(captured.body().contains("style-bytes"));
         assertTrue(captured.body().contains("name=\"model\""));
         assertTrue(captured.body().contains("gpt-image-2"));
+    }
+
+    @Test
+    void mapsGatewayTimeoutToProviderTimeout() {
+        responseStatus = 522;
+        var command = resolved(GenerationOperation.GENERATE, List.of());
+        assertThrows(ImageProviderTimeoutException.class, () -> adapter.generate(command));
     }
 
     @Test
@@ -122,7 +137,7 @@ class OpenAiImageProviderAdapterTests {
                 .getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.getResponseHeaders().add("x-request-id", "request-123");
-        exchange.sendResponseHeaders(200, response.length);
+        exchange.sendResponseHeaders(responseStatus, response.length);
         exchange.getResponseBody().write(response);
         exchange.close();
     }

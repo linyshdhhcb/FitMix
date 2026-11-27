@@ -1,6 +1,7 @@
 package com.fitmix.provider.adapter.openai;
 
 import com.fitmix.provider.application.ImageProviderAdapter;
+import com.fitmix.provider.application.ImageProviderTimeoutException;
 import com.fitmix.provider.config.OpenAiProviderProperties;
 import com.fitmix.provider.domain.GeneratedImage;
 import com.fitmix.provider.domain.GenerationBackground;
@@ -22,9 +23,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -100,9 +104,19 @@ public class OpenAiImageProviderAdapter implements ImageProviderAdapter {
                     providerId(), resolved.model(), images, response.getHeaders().getFirst("x-request-id")
             );
         } catch (RestClientResponseException exception) {
+            int status = exception.getStatusCode().value();
+            if (status == 408 || status == 504 || status == 522 || status == 524) {
+                throw new ImageProviderTimeoutException(exception);
+            }
             throw new OpenAiProviderException(
-                    "OpenAI request failed with HTTP " + exception.getStatusCode().value(), exception
+                    "OpenAI request failed with HTTP " + status, exception
             );
+        } catch (ResourceAccessException exception) {
+            Throwable cause = exception.getMostSpecificCause();
+            if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
+                throw new ImageProviderTimeoutException(exception);
+            }
+            throw exception;
         }
     }
 
@@ -124,8 +138,10 @@ public class OpenAiImageProviderAdapter implements ImageProviderAdapter {
         for (ReferenceImage reference : command.referenceImages()) {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.parseMediaType(reference.mediaType()));
+            byte[] content = reference.inlineContent();
+            if (content == null) content = objectStorage.get(reference.objectKey());
             body.add("image[]", new HttpEntity<>(
-                    new NamedByteArrayResource(objectStorage.get(reference.objectKey()), filename(reference)),
+                    new NamedByteArrayResource(content, filename(reference)),
                     headers
             ));
         }

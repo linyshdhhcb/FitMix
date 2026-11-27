@@ -6,6 +6,7 @@ import com.fitmix.analysis.domain.AnalysisResultType;
 import com.fitmix.analysis.domain.AnalysisTask;
 import com.fitmix.analysis.domain.AnalysisTaskStatus;
 import com.fitmix.provider.application.ImageGenerationPort;
+import com.fitmix.provider.application.ImageProviderTimeoutException;
 import com.fitmix.provider.domain.GeneratedImage;
 import com.fitmix.provider.domain.GenerationBackground;
 import com.fitmix.provider.domain.GenerationCommand;
@@ -43,6 +44,8 @@ public class AnalysisTaskWorker {
             Replace the original scene with a smooth light gray studio background and a subtle grounding
             shadow. No visible person, skin, hair, face, mannequin, stand, hanger, flat lay, labels or
             collage. Do not invent shoes or clothing that is not visible in the reference.
+            Image 1 (source) is the only source of garments. Image 2 (style) defines just the
+            catalog presentation, neutral background and lighting. Never copy its garments or accessories.
             """,
             AnalysisResultType.BACKGROUND,
             "Reconstruct only the background behind the person. Remove the person and clothing, filling occluded regions naturally. Do not add text.",
@@ -54,6 +57,9 @@ public class AnalysisTaskWorker {
             with simple guide lines, simplified torso and limbs, and clearly defined joint circles. Keep the
             original pose even if limbs are outside the frame. No photographs, identifiable face, hair,
             clothing details, colors, shading, scenery, props, text or skeleton keypoint overlays.
+            Image 1 (source) supplies only the pose, composition and camera. Image 2 (style) supplies
+            only the white background, monochrome stroke and articulated mannequin construction.
+            Redraw the first pose in that style. Do not adopt the pose in the second image.
             """
     );
 
@@ -106,6 +112,7 @@ public class AnalysisTaskWorker {
         long startedAt = System.nanoTime();
         try {
             GeneratedImage image = imageGeneration.generate(command(task, type)).images().getFirst();
+            AnalysisOutputStyle.verify(type, image);
             String extension = extensionFor(image.mediaType());
             String key = "users/%s/analysis/%s/%s/%s.%s".formatted(
                     task.userId(), task.id(), type.name().toLowerCase(Locale.ROOT),
@@ -128,12 +135,12 @@ public class AnalysisTaskWorker {
                 purpose(type),
                 GenerationOperation.EDIT,
                 PROMPTS.get(type),
-                List.of(new ReferenceImage(
+                AnalysisOutputStyle.references(type, new ReferenceImage(
                         task.sourceObjectKey(), task.mediaType(), ReferenceImageRole.SOURCE
                 )),
                 1,
                 type == AnalysisResultType.BACKGROUND ? "1024x1024" : "1024x1536",
-                "high",
+                type == AnalysisResultType.BACKGROUND ? "high" : "medium",
                 GenerationBackground.OPAQUE,
                 null,
                 null,
@@ -162,6 +169,8 @@ public class AnalysisTaskWorker {
     }
 
     private String errorCode(RuntimeException exception) {
+        if (exception instanceof ImageProviderTimeoutException) return "PROVIDER_TIMEOUT";
+        if (exception instanceof AnalysisStyleMismatchException) return "STYLE_MISMATCH";
         String simpleName = exception.getClass().getSimpleName();
         if (simpleName == null || simpleName.isBlank()) {
             return "PROVIDER_ERROR";

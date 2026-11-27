@@ -10,11 +10,16 @@ import com.fitmix.provider.domain.GeneratedImage;
 import com.fitmix.provider.domain.GenerationCommand;
 import com.fitmix.provider.domain.GenerationPurpose;
 import com.fitmix.provider.domain.GenerationResult;
+import com.fitmix.provider.domain.ReferenceImageRole;
 import com.fitmix.storage.application.ObjectStoragePort;
 import com.fitmix.storage.application.StoredObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -36,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AnalysisTaskWorkerTests {
     private static final Instant NOW = Instant.parse("2026-11-24T10:00:00Z");
+    private static final byte[] CATALOG_POSE = catalogPose();
 
     private final InMemoryAnalysisTaskStore store = new InMemoryAnalysisTaskStore();
     private final FakeImageGenerationPort imageGeneration = new FakeImageGenerationPort();
@@ -75,6 +81,16 @@ class AnalysisTaskWorkerTests {
         assertTrue(imageGeneration.commands.stream()
                 .filter(command -> command.purpose() != GenerationPurpose.ANALYSIS_BACKGROUND)
                 .allMatch(command -> command.size().equals("1024x1536")));
+        for (GenerationCommand command : imageGeneration.commands) {
+            assertEquals(ReferenceImageRole.SOURCE, command.referenceImages().getFirst().role());
+            if (command.purpose() == GenerationPurpose.ANALYSIS_BACKGROUND) {
+                assertEquals(1, command.referenceImages().size());
+            } else {
+                assertEquals(2, command.referenceImages().size());
+                assertEquals(ReferenceImageRole.STYLE, command.referenceImages().get(1).role());
+                assertTrue(command.referenceImages().get(1).inlineContent().length > 0);
+            }
+        }
     }
 
     @Test
@@ -87,6 +103,34 @@ class AnalysisTaskWorkerTests {
         assertTrue(store.results.stream().allMatch(result ->
                 result.status() == AnalysisResultStatus.COMPLETED && result.attemptCount() == 1
         ));
+    }
+
+    @Test
+    void rejectsColoredPoseWithoutStoringItAsACompletedResult() throws IOException {
+        var photo = new BufferedImage(60, 90, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < photo.getHeight(); y++) {
+            for (int x = 0; x < photo.getWidth(); x++) photo.setRGB(x, y, 0x6faac4);
+        }
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(photo, "png", bytes);
+        imageGeneration.pose = new GeneratedImage(bytes.toByteArray(), "image/png");
+
+        worker.process(store.task.id());
+
+        assertEquals(AnalysisTaskStatus.PARTIAL_SUCCESS, store.task.status());
+        assertEquals(2, objectStorage.objects.size());
+        AnalysisResult pose = store.results.stream().filter(result -> result.type() == AnalysisResultType.POSE)
+                .findFirst().orElseThrow();
+        assertEquals(AnalysisResultStatus.FAILED, pose.status());
+        assertEquals("STYLE_MISMATCH", pose.errorCode());
+    }
+
+    private static byte[] catalogPose() {
+        try (var stream = new ClassPathResource("analysis-style/pose/covers/full_sexy_P001_front.jpg").getInputStream()) {
+            return stream.readAllBytes();
+        } catch (IOException exception) {
+            throw new java.io.UncheckedIOException(exception);
+        }
     }
 
     @Test
@@ -109,6 +153,7 @@ class AnalysisTaskWorkerTests {
         private final List<GenerationCommand> commands = new CopyOnWriteArrayList<>();
         private GenerationPurpose failedPurpose;
         private CountDownLatch started;
+        private GeneratedImage pose = new GeneratedImage(CATALOG_POSE, "image/jpeg");
 
         @Override
         public GenerationResult generate(GenerationCommand command) {
@@ -127,9 +172,9 @@ class AnalysisTaskWorkerTests {
             if (command.purpose() == failedPurpose) {
                 throw new IllegalStateException("provider unavailable");
             }
-            return new GenerationResult(
-                    "fake", "fake-image", List.of(new GeneratedImage(new byte[]{1, 2}, "image/png")), "request"
-            );
+            GeneratedImage result = command.purpose() == GenerationPurpose.ANALYSIS_POSE
+                    ? pose : new GeneratedImage(CATALOG_POSE, "image/jpeg");
+            return new GenerationResult("fake", "fake-image", List.of(result), "request");
         }
     }
 

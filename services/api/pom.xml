@@ -90,6 +90,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../../apps/web/public/materials</directory>
+                <targetPath>analysis-style</targetPath>
+                <includes>
+                    <include>costume/covers/AUT-0001.webp</include>
+                    <include>pose/covers/full_sexy_P001_front.jpg</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
