@@ -349,11 +349,15 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px 16px; align-items: center;
   width: 100%; padding: 12px; border: 1px solid #47748f; color: inherit; background: #0c2740; text-align: start;
 }
-.analysis-history-entry:is(:hover, [aria-current]) { border-color: #d8ef63; }
+button.analysis-history-entry:is(:hover, [aria-current]) { border-color: #d8ef63; }
 .analysis-history-entry strong { overflow-wrap: anywhere; }
 .analysis-history-entry time { color: #b1c6d1; font-size: 12px; }
 .analysis-history-entry > span { color: #d8ef63; font-size: 12px; text-align: end; }
 .analysis-history-pages { display: flex; gap: 8px; margin-top: 12px; }
+.studio-main .analysis-history { margin-right: 58px; }
+.studio-main .analysis-history-entry { border-radius: var(--radius-control); }
+.studio-history-status { display: inline-flex; align-items: center; justify-content: end; gap: 6px; }
+.studio-history-status svg { flex: 0 0 auto; }
 
 @media (max-width: 900px) {
   .app-view-analysis .view-layer { grid-template-columns: minmax(0, 1fr); gap: 0; padding-right: 14px; }
@@ -361,6 +365,7 @@ button.work-card:focus-visible { outline: 2px solid #d8ef63; outline-offset: 3px
   .app-view-analysis .left-copy { position: relative; inset: auto; width: auto; }
   .app-view-analysis .inspector { grid-column: 1; margin: 0 0 20px 94px; }
   .analysis-history { margin-left: 94px; }
+  .studio-main .analysis-history { margin-right: 14px; }
 }
 @media (max-width: 560px) {
   .app-view-analysis .analysis-view { margin: 122px 0 20px 72px; }

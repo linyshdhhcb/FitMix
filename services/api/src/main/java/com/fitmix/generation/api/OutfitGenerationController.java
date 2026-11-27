@@ -5,8 +5,11 @@ import com.fitmix.catalog.application.FetchedMaterial;
 import com.fitmix.catalog.application.MaterialCatalogService;
 import com.fitmix.catalog.domain.MaterialSlot;
 import com.fitmix.generation.application.OutfitGenerationService;
+import com.fitmix.generation.domain.OutfitGenerationRun;
 import com.fitmix.generation.domain.OutfitWork;
 import com.fitmix.provider.domain.ReferenceImageRole;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -69,6 +73,21 @@ public class OutfitGenerationController {
     public List<OutfitWorkResponse> list(@AuthenticationPrincipal Jwt jwt) {
         return service.list(userId(jwt)).stream().map(this::toResponse).toList();
     }
+
+    @GetMapping("/history")
+    public HistoryResponse history(@AuthenticationPrincipal Jwt jwt,
+                                   @RequestParam(defaultValue = "0") @Min(0) int page,
+                                   @RequestParam(defaultValue = "12") @Min(1) @Max(50) int size) {
+        List<OutfitGenerationRun> runs = service.history(userId(jwt), size + 1, (long) page * size);
+        return new HistoryResponse(runs.stream().limit(size).toList(), runs.size() > size);
+    }
+
+    @GetMapping("/{workId}")
+    public OutfitWorkResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID workId) {
+        return toResponse(service.get(userId(jwt), workId));
+    }
+
+    public record HistoryResponse(List<OutfitGenerationRun> items, boolean hasMore) { }
 
     @GetMapping("/{workId}/image")
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID workId) {

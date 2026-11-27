@@ -1,11 +1,13 @@
 package com.fitmix.generation.persistence;
 
 import com.fitmix.generation.application.OutfitWorkStore;
+import com.fitmix.generation.domain.OutfitGenerationRun;
 import com.fitmix.generation.domain.OutfitWork;
 import com.fitmix.provider.domain.ReferenceImageRole;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,10 +16,28 @@ import java.util.UUID;
 public class MyBatisOutfitWorkStore implements OutfitWorkStore {
     private final OutfitWorkMapper mapper;
     private final OutfitWorkReferenceMapper referenceMapper;
+    private final OutfitGenerationRunMapper runMapper;
 
-    public MyBatisOutfitWorkStore(OutfitWorkMapper mapper, OutfitWorkReferenceMapper referenceMapper) {
+    public MyBatisOutfitWorkStore(OutfitWorkMapper mapper, OutfitWorkReferenceMapper referenceMapper,
+                                 OutfitGenerationRunMapper runMapper) {
         this.mapper = mapper;
         this.referenceMapper = referenceMapper;
+        this.runMapper = runMapper;
+    }
+
+    @Override
+    public void startRun(UUID id, UUID userId, String prompt, Instant now) {
+        runMapper.start(id, userId, prompt, now);
+    }
+
+    @Override
+    public void failRun(UUID id, String errorCode, Instant now) {
+        runMapper.fail(id, errorCode, now);
+    }
+
+    @Override
+    public List<OutfitGenerationRun> findRuns(UUID userId, int limit, long offset) {
+        return runMapper.findByUser(userId, limit, offset);
     }
 
     @Override
@@ -34,6 +54,9 @@ public class MyBatisOutfitWorkStore implements OutfitWorkStore {
             entity.setMediaType(reference.mediaType());
             entity.setSizeBytes(reference.sizeBytes());
             referenceMapper.insert(entity);
+        }
+        if (runMapper.complete(work.id(), work.createdAt()) != 1) {
+            throw new IllegalStateException("Generated work has no running task");
         }
     }
 

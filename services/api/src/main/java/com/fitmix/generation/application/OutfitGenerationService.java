@@ -1,7 +1,9 @@
 package com.fitmix.generation.application;
 
 import com.fitmix.generation.domain.OutfitWork;
+import com.fitmix.generation.domain.OutfitGenerationRun;
 import com.fitmix.provider.application.ImageGenerationPort;
+import com.fitmix.provider.application.ImageProviderTimeoutException;
 import com.fitmix.provider.domain.GeneratedImage;
 import com.fitmix.provider.domain.GenerationBackground;
 import com.fitmix.provider.domain.GenerationCommand;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +30,7 @@ import java.util.UUID;
 @Service
 public class OutfitGenerationService {
     private static final Logger log = LoggerFactory.getLogger(OutfitGenerationService.class);
+    private static final Duration OUTCOME_WINDOW = Duration.ofHours(1);
     private static final String DEFAULT_PROMPT = "Create a polished full-body fashion look by combining the supplied face, garment, pose and background references. Preserve the selected person's identity, garment details, pose and scene composition. Do not add text or logos.";
 
     private final OutfitWorkStore store;
@@ -57,14 +61,16 @@ public class OutfitGenerationService {
         if (inputs.size() > 16) {
             throw new InvalidOutfitGenerationException("最多选择 16 张参考图片");
         }
+        inputs.forEach(this::validate);
+        String normalizedPrompt = prompt == null || prompt.isBlank() ? DEFAULT_PROMPT : prompt.trim();
         UUID workId = UUID.randomUUID();
+        store.startRun(workId, userId, normalizedPrompt, clock.instant());
         List<String> inputKeys = new ArrayList<>();
         String outputKey = null;
         try {
             List<ReferenceImage> references = new ArrayList<>();
             List<OutfitWork.OutfitWorkReference> storedReferences = new ArrayList<>();
             for (GenerationImage image : inputs) {
-                validate(image);
                 String extension = extensionFor(image.mediaType());
                 String key = "users/%s/generations/%s/input-%s.%s".formatted(
                         userId, workId, image.role().name().toLowerCase(Locale.ROOT), extension
@@ -78,7 +84,6 @@ public class OutfitGenerationService {
                 ));
             }
 
-            String normalizedPrompt = prompt == null || prompt.isBlank() ? DEFAULT_PROMPT : prompt.trim();
             GenerationCommand command = new GenerationCommand(
                     GenerationPurpose.OUTFIT,
                     GenerationOperation.EDIT,
@@ -108,8 +113,23 @@ public class OutfitGenerationService {
         } catch (RuntimeException exception) {
             cleanup(inputKeys);
             if (outputKey != null) cleanup(List.of(outputKey));
+            try {
+                store.failRun(workId, exception instanceof ImageProviderTimeoutException
+                        ? "PROVIDER_TIMEOUT" : "GENERATION_FAILED", clock.instant());
+            } catch (RuntimeException persistenceFailure) {
+                exception.addSuppressed(persistenceFailure);
+            }
             throw exception;
         }
+    }
+
+    public List<OutfitGenerationRun> history(UUID userId, int limit, long offset) {
+        // A process may have stopped after submitting a billable request. Report uncertainty without retrying it.
+        Instant cutoff = clock.instant().minus(OUTCOME_WINDOW);
+        return store.findRuns(userId, limit, offset).stream()
+                .map(run -> run.status() == OutfitGenerationRun.Status.PROCESSING && run.createdAt().isBefore(cutoff)
+                        ? run.withoutConfirmedOutcome() : run)
+                .toList();
     }
 
     public List<OutfitWork> list(UUID userId) {
@@ -139,7 +159,7 @@ public class OutfitGenerationService {
         if (image.role() == null || image.content() == null) {
             throw new InvalidOutfitGenerationException("参考素材不完整");
         }
-        if (!List.of("image/jpeg", "image/png", "image/webp").contains(image.mediaType())) {
+        if (image.mediaType() == null || !List.of("image/jpeg", "image/png", "image/webp").contains(image.mediaType())) {
             throw new InvalidOutfitGenerationException("只支持 JPEG、PNG 或 WebP 图片");
         }
         if (image.size() <= 0 || image.size() > storageProperties.maxUploadBytes()) {

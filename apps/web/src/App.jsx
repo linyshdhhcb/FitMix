@@ -6,8 +6,10 @@ import {
   fetchProtectedImage,
   fetchProtectedImageBlob,
   getAnalysisTask,
+  getWork,
   listAnalysisLibrary,
   listAnalysisTasks,
+  listOutfitHistory,
   listWardrobe,
   listWorks,
   logout,
@@ -122,6 +124,7 @@ function Studio({ session, onLogout }) {
   const [workImages, setWorkImages] = useState({})
   const [loadingWardrobe, setLoadingWardrobe] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [outfitSubmitting, setOutfitSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const inputRef = useRef(null)
@@ -262,28 +265,37 @@ function Studio({ session, onLogout }) {
   }
 
   async function handleGenerate(slots, prompt) {
-    const form = new FormData()
-    form.append('prompt', prompt)
-    for (const [role, value] of Object.entries(slots)) {
-      if (value?.originalUrl) {
-        const response = await fetch(value.originalUrl)
-        if (!response.ok) throw new Error(t('studio.unreadable', { role: t(`role.${role}`) }))
-        const blob = await response.blob()
-        form.append(role.toLowerCase(), blob, value.filename || `${role.toLowerCase()}.png`)
-      }
-      else if (value?.catalogId) form.append(`${role}Id`, value.catalogId)
-      else if (value instanceof File) form.append(role.toLowerCase(), value)
-      else if (value instanceof Blob) form.append(role.toLowerCase(), value, `${role.toLowerCase()}.png`)
-      else if (value?.file instanceof File) form.append(role.toLowerCase(), value.file)
-      else if (value?.blob instanceof Blob) form.append(role.toLowerCase(), value.blob, `${role.toLowerCase()}.png`)
-    }
-    setBusy(true); setNotice(t('studio.generatingNotice'))
+    setOutfitSubmitting(true)
+    setNotice(t('studio.generatingNotice'))
     try {
+      const form = new FormData()
+      form.append('prompt', prompt)
+      for (const [role, value] of Object.entries(slots)) {
+        if (value?.originalUrl) {
+          const response = await fetch(value.originalUrl)
+          if (!response.ok) throw new Error(t('studio.unreadable', { role: t(`role.${role}`) }))
+          const blob = await response.blob()
+          form.append(role, blob, value.filename || `${role}.png`)
+        } else if (value?.catalogId) {
+          form.append(`${role}Id`, value.catalogId)
+        } else if (value instanceof File) {
+          form.append(role, value)
+        } else if (value instanceof Blob) {
+          form.append(role, value, `${role}.png`)
+        } else if (value?.file instanceof File) {
+          form.append(role, value.file)
+        } else if (value?.blob instanceof Blob) {
+          form.append(role, value.blob, `${role}.png`)
+        }
+      }
       const work = await createWork(form)
-      setWorks((current) => [work, ...current])
-      setActiveView('works')
+      setWorks((current) => [work, ...current.filter((item) => item.id !== work.id)])
       setNotice(t('studio.generated'))
-    } catch (error) { setNotice(error.message) } finally { setBusy(false) }
+    } catch (error) {
+      setNotice(error.message)
+    } finally {
+      setOutfitSubmitting(false)
+    }
   }
 
   return <div className={`app-shell app-view-${activeView}`}>
@@ -299,7 +311,7 @@ function Studio({ session, onLogout }) {
         <button className={activeView === 'works' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveView('works')} aria-label={t('nav.works')}>04</button>
         <label className="rail-label">{t('nav.breakdown')}</label>
       </aside>
-      <div className="view-layer">{activeView === 'studio' ? <StudioView wardrobe={wardrobe} images={wardrobeImages} busy={busy} onGenerate={handleGenerate} onOpenSources={() => setSourcesOpen(true)} onStageImage={setStageImage} /> : activeView === 'analysis' ? <>
+      <div className="view-layer">{activeView === 'studio' ? <StudioView wardrobe={wardrobe} images={wardrobeImages} busy={outfitSubmitting} onGenerate={handleGenerate} onOpenSources={() => setSourcesOpen(true)} onStageImage={setStageImage} /> : activeView === 'analysis' ? <>
         <main className="analysis-view">
           <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => {
             selectFile(event.currentTarget.files?.[0])
@@ -505,26 +517,101 @@ function Inspector({ panelRef, task, file, previewUrl, submitting, locked, runni
   </aside>
 }
 
-function AnalysisHistory({ history, error, page, selectedId, locked, onPage, onOpen }) {
-  const { t, locale } = useLocale()
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
-  return <section className="analysis-history" aria-labelledby="analysis-history-title">
-    <h2 id="analysis-history-title">{t('analysis.history')}</h2>
-    {error ? <p role="alert">{error}</p> : !history ? <p role="status">{t('analysis.historyLoading')}</p>
-      : !history.items.length ? <p>{t('analysis.historyEmpty')}</p>
-        : <ul>{history.items.map((entry) => <li key={entry.id}>
-          <button type="button" className="analysis-history-entry" disabled={locked}
-            aria-current={entry.id === selectedId ? 'true' : undefined} onClick={() => onOpen(entry.id)}>
-            <strong>{entry.sourceFilename}</strong>
-            <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
-            <span>{analysisStatus(t, entry.status)}</span>
-          </button>
-        </li>)}</ul>}
+function TaskHistory({ titleId, title, empty, history, error, page, onPage, renderEntry }) {
+  const { t } = useLocale()
+  return <section className="analysis-history" aria-labelledby={titleId}>
+    <h2 id={titleId}>{title}</h2>
+    {error && <p role="alert">{error}</p>}
+    {!history && !error && <p role="status">{t('history.loading')}</p>}
+    {history?.items.length === 0 && <p>{empty}</p>}
+    {history?.items.length > 0 && <ul>{history.items.map((entry) =>
+      <li key={entry.id}>{renderEntry(entry)}</li>)}</ul>}
     {(page > 0 || history?.hasMore) && <div className="analysis-history-pages">
       <button type="button" className="quiet-button" disabled={page === 0} onClick={() => onPage(page - 1)}>{t('analysis.previous')}</button>
       <button type="button" className="quiet-button" disabled={!history?.hasMore} onClick={() => onPage(page + 1)}>{t('analysis.next')}</button>
     </div>}
   </section>
+}
+
+function AnalysisHistory({ history, error, page, selectedId, locked, onPage, onOpen }) {
+  const { t, locale } = useLocale()
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+  return <TaskHistory titleId="analysis-history-title" title={t('analysis.history')} empty={t('analysis.historyEmpty')}
+    history={history} error={error} page={page} onPage={onPage} renderEntry={(entry) =>
+      <button type="button" className="analysis-history-entry" disabled={locked}
+        aria-current={entry.id === selectedId ? 'true' : undefined} onClick={() => onOpen(entry.id)}>
+        <strong>{entry.sourceFilename}</strong>
+        <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
+        <span>{analysisStatus(t, entry.status)}</span>
+      </button>} />
+}
+
+function StudioTaskHistory({ submitting }) {
+  const { t, locale } = useLocale()
+  const [page, setPage] = useState(0)
+  const [history, setHistory] = useState(null)
+  const [historyError, setHistoryError] = useState('')
+  const [detailsError, setDetailsError] = useState('')
+  const [opening, setOpening] = useState(false)
+  const [selectedWork, setSelectedWork] = useState(null)
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+
+  useEffect(() => {
+    if (submitting) setPage(0)
+  }, [submitting])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer
+    async function refresh() {
+      try {
+        const data = await listOutfitHistory(page, controller.signal)
+        if (controller.signal.aborted) return
+        setHistory(data)
+        setHistoryError('')
+        if (submitting || data.items.some((entry) => entry.status === 'PROCESSING')) {
+          timer = window.setTimeout(refresh, 2500)
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return
+        setHistoryError(error.message)
+        if (submitting) timer = window.setTimeout(refresh, 2500)
+      }
+    }
+    refresh()
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [page, submitting])
+
+  async function openWork(id) {
+    setOpening(true)
+    setDetailsError('')
+    try {
+      setSelectedWork(await getWork(id))
+    } catch (error) {
+      setDetailsError(error.message)
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  return <>
+    <TaskHistory titleId="studio-history-title" title={t('studio.history')} empty={t('studio.historyEmpty')}
+      history={history} error={historyError || detailsError} page={page}
+      onPage={(nextPage) => { setHistory(null); setPage(nextPage) }} renderEntry={(entry) => {
+        const completed = entry.status === 'COMPLETED'
+        const statusKeys = { PROCESSING: 'studio.generating', UNCONFIRMED: 'studio.historyUnconfirmed' }
+        const statusKey = entry.errorCode === 'PROVIDER_TIMEOUT' ? 'studio.historyTimeout' : statusKeys[entry.status]
+        const status = statusKey ? t(statusKey) : analysisStatus(t, entry.status)
+        const Entry = completed ? 'button' : 'div'
+        return <Entry className="analysis-history-entry"
+          {...(completed ? { type: 'button', disabled: opening, onClick: () => openWork(entry.id) } : {})}>
+          <strong>{entry.prompt}</strong>
+          <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
+          <span className="studio-history-status">{status}{completed && <Icon name="arrow" size={14} />}</span>
+        </Entry>
+      }} />
+    {selectedWork && <WorkDetailsDialog work={selectedWork} onClose={() => setSelectedWork(null)} />}
+  </>
 }
 
 const studioSlots = [
@@ -608,6 +695,7 @@ function StudioView({ wardrobe, images, busy, onGenerate, onOpenSources, onStage
       <button className="slot-preview" onClick={() => setActivePicker(role)} aria-label={t('catalog.dialogTitle', { role: label })}><div className="slot-preview-media">{selected?.thumbnailUrl ? <img src={selected.thumbnailUrl} alt="" /> : <Icon name={role === 'garment' ? 'hanger' : role === 'background' ? 'image' : 'spark'} size={25} />}</div><span>{selected ? t('studio.change') : t('studio.choose')}</span></button>
       <div className="slot-title-row"><h3>{label}</h3></div><p>{selected ? (selected.title || t('studio.selectedTitle')) : t(hintKey)}</p>{selected && <span className="slot-selected"><Icon name="check" size={13} />{t('studio.selected')}</span>}
     </article> })}</div><label className="prompt-field"><span>{t('studio.prompt')} <small>{t('studio.optional')}</small></span><textarea value={prompt} onChange={(event) => { setPromptEdited(true); setPrompt(event.target.value) }} rows="3" /></label><div className="studio-footer"><span>{t('studio.selectedCount', { count: selectedCount })}</span><button className="primary-button" disabled={!selectedCount || busy} onClick={() => onGenerate(slots, prompt)}>{busy ? t('studio.generating') : t('studio.generate')}<Icon name="arrow" /></button></div></section><aside className="studio-side"><p className="eyebrow">WORKFLOW</p><div className="workflow-list"><div className="workflow-step active"><b>01</b><span>{t('studio.workflow')}<small>{t('studio.workflowHint')}</small></span></div><div className="workflow-step"><b>02</b><span>{t('studio.model')}<small>gpt-image-2</small></span></div><div className="workflow-step"><b>03</b><span>{t('studio.saveWork')}<small>{t('studio.editExport')}</small></span></div></div><div className="studio-note"><span>⌁</span><p>{t('studio.note')}</p></div></aside></div>
+    <StudioTaskHistory submitting={busy} />
     {activePicker && <MaterialPickerDialog role={activePicker} label={t(studioSlots.find(([role]) => role === activePicker)?.[1] || 'role.background')} catalog={catalogs[activePicker.toUpperCase()]} error={catalogErrors[activePicker.toUpperCase()]} filter={filters[activePicker.toUpperCase()]} selectedId={slots[activePicker]?.catalogId} wardrobe={activePicker === 'garment' ? wardrobe : []} wardrobeImages={images} onFilter={(value) => setFilters((current) => ({ ...current, [activePicker.toUpperCase()]: value }))} onSelect={(item) => chooseCatalog(activePicker, item)} onWardrobeSelect={chooseWardrobe} onLibrarySelect={chooseLibraryItem} onLocal={(event) => chooseFile(activePicker, event)} onClose={() => setActivePicker(null)} />}
   </main>
 }
@@ -729,18 +817,36 @@ function WorksView({ works, images }) {
   const { locale, t } = useLocale()
   const dateLocale = { 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', en: 'en-US', ja: 'ja-JP' }[locale]
   const [selectedWork, setSelectedWork] = useState(null)
+
+  return <>
+    <main className="works-main">
+      <div className="page-heading"><div><h2>{t('works.title')}</h2></div><span className="counter">{works.length} {t('works.counter')}</span></div>
+      {works.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="spark" size={30} /></div><h3>{t('works.empty')}</h3><p>{t('works.hint')}</p></div> : <div className="works-grid">{works.map((work) => <button className="work-card" type="button" key={work.id} onClick={() => setSelectedWork(work)} aria-label={`${t('works.openDetails')}: ${work.prompt || work.outputFilename || work.id}`}>
+        {images[work.id] ? <img src={images[work.id]} alt="" /> : <span className="work-placeholder"><Icon name="spark" /></span>}
+        <span className="work-meta"><strong>{new Date(work.createdAt).toLocaleDateString(dateLocale)}</strong><span>{work.prompt}</span></span>
+      </button>)}</div>}
+    </main>
+    {selectedWork && <WorkDetailsDialog work={selectedWork} imageUrl={images[selectedWork.id]}
+      onClose={() => setSelectedWork(null)} />}
+  </>
+}
+
+function WorkDetailsDialog({ work: selectedWork, imageUrl, onClose }) {
+  const { locale, t } = useLocale()
+  const dateLocale = { 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', en: 'en-US', ja: 'ja-JP' }[locale]
+  const outputPreview = useProtectedPreview(selectedWork.imageUrl, imageUrl)
   const [referenceImages, setReferenceImages] = useState({})
   const [outputDimensions, setOutputDimensions] = useState('')
   const dialogRef = useRef(null)
 
   useEffect(() => {
-    if (selectedWork && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal()
-  }, [selectedWork])
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
 
   useEffect(() => {
     setReferenceImages({})
     setOutputDimensions('')
-    if (!selectedWork) return undefined
     let disposed = false
     let objectUrls = []
     Promise.all((selectedWork.references || []).map(async (reference) => {
@@ -772,19 +878,14 @@ function WorksView({ works, images }) {
     return label === key ? role : label
   }
 
-  return <>
-    <main className="works-main">
-      <div className="page-heading"><div><h2>{t('works.title')}</h2></div><span className="counter">{works.length} {t('works.counter')}</span></div>
-      {works.length === 0 ? <div className="wardrobe-empty"><div className="empty-orbit"><Icon name="spark" size={30} /></div><h3>{t('works.empty')}</h3><p>{t('works.hint')}</p></div> : <div className="works-grid">{works.map((work) => <button className="work-card" type="button" key={work.id} onClick={() => setSelectedWork(work)} aria-label={`${t('works.openDetails')}: ${work.prompt || work.outputFilename || work.id}`}>
-        {images[work.id] ? <img src={images[work.id]} alt="" /> : <span className="work-placeholder"><Icon name="spark" /></span>}
-        <span className="work-meta"><strong>{new Date(work.createdAt).toLocaleDateString(dateLocale)}</strong><span>{work.prompt}</span></span>
-      </button>)}</div>}
-    </main>
-    {selectedWork && <dialog className="work-detail-dialog" ref={dialogRef} aria-labelledby="work-detail-title" onClose={() => setSelectedWork(null)}>
+  return <dialog className="work-detail-dialog" ref={dialogRef} aria-labelledby="work-detail-title" onClose={onClose}>
       <header className="work-detail-header"><div><p className="eyebrow">{t('works.detailEyebrow')}</p><h2 id="work-detail-title">{t('works.detailTitle')}</h2></div><button className="icon-button" type="button" onClick={() => dialogRef.current?.close()} aria-label={t('works.closeDetails')}><Icon name="close" /></button></header>
       <div className="work-detail-layout">
         <section className="work-detail-output" aria-label={t('works.output')}>
-          <div className="work-detail-image">{images[selectedWork.id] ? <img src={images[selectedWork.id]} alt={t('works.output')} onLoad={(event) => setOutputDimensions(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)} /> : <Icon name="spark" size={34} />}</div>
+          <div className="work-detail-image">{outputPreview.url
+            ? <img src={outputPreview.url} alt={t('works.output')} onLoad={(event) => setOutputDimensions(`${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}`)} />
+            : outputPreview.failed ? <button className="quiet-button" type="button" onClick={outputPreview.retryPreview}>{t('analysis.retryPreview')}</button>
+              : <Icon name="spark" size={34} />}</div>
           <div className="work-detail-facts"><div><span>{t('works.outputFile')}</span><strong>{selectedWork.outputFilename || '—'}</strong></div><div><span>{t('works.imageFormat')}</span><strong>{selectedWork.mediaType?.replace('image/', '').toUpperCase() || '—'}</strong></div><div><span>{t('works.imageSize')}</span><strong>{formatSize(selectedWork.outputSizeBytes)}</strong></div><div><span>{t('works.dimensions')}</span><strong>{outputDimensions || '—'}</strong></div><div><span>{t('works.outputCount')}</span><strong>{selectedWork.generatedImageCount ?? 1}</strong></div></div>
         </section>
         <div className="work-detail-info">
@@ -793,8 +894,7 @@ function WorksView({ works, images }) {
           <section className="work-detail-section"><h3>{t('works.references')}</h3>{selectedWork.references?.length ? <div className="work-reference-list">{selectedWork.references.map((reference) => <article className="work-reference" key={reference.role}><div className="work-reference-image">{referenceImages[reference.role] ? <img src={referenceImages[reference.role]} alt={reference.filename} /> : <Icon name="image" />}</div><div><strong>{roleLabel(reference.role)}</strong><span>{reference.filename || '—'}</span><small>{reference.mediaType?.replace('image/', '').toUpperCase() || '—'} · {formatSize(reference.sizeBytes)}</small></div></article>)}</div> : <p className="work-detail-muted">{t('works.noReferences')}</p>}</section>
         </div>
       </div>
-    </dialog>}
-  </>
+    </dialog>
 }
 
 function WardrobeView({ items, images, loading, busy, inputRef, onUpload, onAdd }) {

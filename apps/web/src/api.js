@@ -122,6 +122,8 @@ export const saveAnalysisResult = (taskId, type) => apiFetch(
 export const listAnalysisLibrary = (type) => apiFetch(`/api/v1/analysis-tasks/library/${type}`)
 
 export const listWorks = () => apiFetch('/api/v1/works')
+export const getWork = (workId) => apiFetch(`/api/v1/works/${workId}`)
+export const listOutfitHistory = (page, signal) => apiFetch(`/api/v1/works/history?page=${page}`, { signal })
 
 export const createWork = (formData) => apiFetch('/api/v1/works', {
   method: 'POST',

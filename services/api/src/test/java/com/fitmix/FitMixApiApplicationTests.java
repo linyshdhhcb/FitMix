@@ -8,6 +8,9 @@ import com.fitmix.analysis.domain.AnalysisResultStatus;
 import com.fitmix.analysis.domain.AnalysisResultType;
 import com.fitmix.analysis.domain.AnalysisTask;
 import com.fitmix.analysis.domain.AnalysisTaskStatus;
+import com.fitmix.generation.application.OutfitWorkStore;
+import com.fitmix.generation.domain.OutfitGenerationRun;
+import com.fitmix.generation.domain.OutfitWork;
 import com.fitmix.storage.application.ObjectStoragePort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +65,33 @@ class FitMixApiApplicationTests {
 
     @Autowired
     private ObjectStoragePort objectStorage;
+
+    @Autowired
+    private OutfitWorkStore outfitWorkStore;
+
+    @Test
+    @Transactional
+    void persistsOutfitRunStatesAndFiltersHistoryByOwner() {
+        Instant now = Instant.now();
+        var owner = userAccountStore.findOrCreateByEmail("outfit-owner@fitmix.test", now);
+        var other = userAccountStore.findOrCreateByEmail("outfit-other@fitmix.test", now);
+        UUID finished = UUID.randomUUID();
+        UUID failed = UUID.randomUUID();
+        outfitWorkStore.startRun(finished, owner.id(), "first", now);
+        assertThat(outfitWorkStore.findRuns(owner.id(), 12, 0)).singleElement()
+                .satisfies(run -> assertThat(run.status()).isEqualTo(OutfitGenerationRun.Status.PROCESSING));
+        outfitWorkStore.save(new OutfitWork(finished, owner.id(), "test/" + finished, "image/png", 2,
+                "fake", "fake-model", "first", now.plusSeconds(1), List.of()));
+        outfitWorkStore.startRun(failed, owner.id(), "second", now.plusSeconds(2));
+        outfitWorkStore.failRun(failed, "GENERATION_FAILED", now.plusSeconds(3));
+
+        assertThat(outfitWorkStore.findRuns(owner.id(), 12, 0)).extracting(OutfitGenerationRun::status)
+                .containsExactly(OutfitGenerationRun.Status.FAILED, OutfitGenerationRun.Status.COMPLETED);
+        assertThat(outfitWorkStore.findRuns(owner.id(), 1, 1)).extracting(OutfitGenerationRun::id)
+                .containsExactly(finished);
+        assertThat(outfitWorkStore.findByIdAndUserId(finished, owner.id())).isPresent();
+        assertThat(outfitWorkStore.findRuns(other.id(), 12, 0)).isEmpty();
+    }
 
     @Test
     @Transactional
