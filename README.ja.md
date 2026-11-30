@@ -67,7 +67,7 @@
 | --- | --- |
 | Web | React、Vite |
 | バックエンド API | Java 21、Spring Boot、Spring Security |
-| データベース / ORM | PostgreSQL、MyBatis-Plus、Flyway |
+| データベース / ORM | PostgreSQL または SQLite、MyBatis-Plus、Flyway |
 | 画像生成 | Provider インターフェースとルーター。現在は OpenAI を接続し、`gpt-image-2` をデフォルトモデルとして使用 |
 | ファイルストレージ | ローカルストレージ。S3 互換設定にも対応 |
 
@@ -78,7 +78,7 @@
 ```mermaid
 flowchart LR
   WEB[React Web] --> API[Spring Boot API]
-  API --> DB[(PostgreSQL)]
+  API --> DB[(PostgreSQL / SQLite)]
   API --> STORE[ローカル / S3 互換ストレージ]
   API --> ROUTER[ProviderRouter]
   ROUTER --> MODEL[OpenAI · gpt-image-2]
@@ -96,7 +96,7 @@ flowchart LR
 - JDK 21 以上
 - Maven 3.9 以上
 - Node.js 22 以上
-- PostgreSQL 16
+- PostgreSQL 16、または SQLite 3（サーバー不要）
 
 ### 1. ソースコードを取得して環境を設定
 
@@ -116,7 +116,7 @@ Copy-Item .env.example .env
 
 ### 2. API を起動
 
-`.env` で設定した PostgreSQL データベースを作成してから、次を実行します。
+SQLite がデフォルトで、データベースサーバーは不要です。初回起動時に `services/api/fitmix.db` を作成し、SQLite 用マイグレーションを適用します。外部キー制約を有効にするため、URL に `foreign_keys=on` を残してください。
 
 ```bash
 cd services/api
@@ -124,6 +124,14 @@ mvn spring-boot:run
 ```
 
 API のデフォルト URL は `http://localhost:8856` です。起動時に Flyway がデータベースマイグレーションを適用します。
+
+PostgreSQL を使う場合は、`.env` に次の値を設定し、先にデータベースを作成します。
+
+```bash
+DATABASE_URL=jdbc:postgresql://localhost:5432/fitmix
+DATABASE_USERNAME=fitmix
+DATABASE_PASSWORD=your-password
+```
 
 ### 3. Web クライアントを起動
 
@@ -183,6 +191,10 @@ FitMix/
 cd services/api
 mvn test
 ```
+
+統合テストは SQLite のインメモリデータベースで実行されるため、ローカルのデータベースサーバーは不要です。PostgreSQL 固有の挙動はカバーしません。ネイティブ SQL やマイグレーションを変更したときは、対象の API を両方のデータベースで実行してください。
+
+マイグレーションは方言ごとに `services/api/src/main/resources/db/migration/postgresql` と `.../sqlite` に分かれており、Flyway が接続先に合わせて選択します。
 
 コミットは機能や修正ごとに分け、Conventional Commits に従ってください。例：
 

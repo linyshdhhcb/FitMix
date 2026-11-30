@@ -24,6 +24,12 @@ logs/
 uploads/
 *.log
 
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+data/
+
 # OS
 .DS_Store
 Thumbs.db

@@ -19,10 +19,11 @@ These instructions apply to the entire repository.
 
 ## Java backend
 
-- Use Java 21, Maven, Spring Boot, MyBatis-Plus, PostgreSQL, and Flyway.
+- Use Java 21, Maven, Spring Boot, MyBatis-Plus, PostgreSQL or SQLite, and Flyway.
 - Use package-by-feature under `com.fitmix`; do not create repository-wide `controller`, `service`, or `mapper` dumping-ground packages.
 - Keep controllers thin. Put orchestration in application services and external protocols behind interfaces.
 - Use MyBatis-Plus for persistence. Use explicit SQL or mapper XML for complex queries. Do not add Spring Data JPA or a second ORM.
+- Keep SQL portable across PostgreSQL and SQLite where practical. Maintain dialect-specific Flyway migrations under `db/migration/postgresql` and `db/migration/sqlite`, and test both dialects when changing migrations or native SQL.
 - Change database structure only through a new Flyway migration. Never edit an already released migration.
 - Validate every external request at the API boundary and return a stable error code through the common error response.
 - Use UTC `Instant` for persisted timestamps and UUIDs for externally visible identifiers.

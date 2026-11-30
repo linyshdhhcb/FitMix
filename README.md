@@ -67,7 +67,7 @@ Screenshots below show the running desktop Web application as full-page captures
 | --- | --- |
 | Web client | React, Vite |
 | API | Java 21, Spring Boot, Spring Security |
-| Database and ORM | PostgreSQL, MyBatis-Plus, Flyway |
+| Database and ORM | PostgreSQL or SQLite, MyBatis-Plus, Flyway |
 | Image generation | Provider interface and router; OpenAI adapter is currently integrated, with `gpt-image-2` as the default model |
 | File storage | Local storage; S3-compatible configuration is supported |
 
@@ -78,7 +78,7 @@ The backend is a modular monolith. Provider-specific authentication and request/
 ```mermaid
 flowchart LR
   WEB[React Web] --> API[Spring Boot API]
-  API --> DB[(PostgreSQL)]
+  API --> DB[(PostgreSQL / SQLite)]
   API --> STORE[Local / S3-compatible storage]
   API --> ROUTER[ProviderRouter]
   ROUTER --> MODEL[OpenAI · gpt-image-2]
@@ -96,7 +96,7 @@ The interface supports English (`en`), Simplified Chinese (`zh-CN`), Traditional
 - JDK 21+
 - Maven 3.9+
 - Node.js 22+
-- PostgreSQL 16
+- PostgreSQL 16, or SQLite 3 (no server required)
 
 ### 1. Get the source and configure the environment
 
@@ -116,7 +116,7 @@ Edit `.env` and configure the database connection, `AUTH_CODE_PEPPER`, `AUTH_JWT
 
 ### 2. Start the API
 
-Create the PostgreSQL database configured in `.env`, then run in a terminal:
+SQLite is the default and requires no database server. The first start creates `services/api/fitmix.db` and applies the SQLite migrations. Keep `foreign_keys=on` in the URL so SQLite enforces foreign keys:
 
 ```bash
 cd services/api
@@ -124,6 +124,14 @@ mvn spring-boot:run
 ```
 
 The API listens on `http://localhost:8856` by default. Flyway applies database migrations at startup.
+
+To use PostgreSQL instead, set these values in `.env` and create the database first:
+
+```bash
+DATABASE_URL=jdbc:postgresql://localhost:5432/fitmix
+DATABASE_USERNAME=fitmix
+DATABASE_PASSWORD=your-password
+```
 
 ### 3. Start the Web client
 
@@ -183,6 +191,10 @@ Run backend checks with:
 cd services/api
 mvn test
 ```
+
+The integration tests run on an in-memory SQLite database, so they need no local database server. They do not cover PostgreSQL-specific behaviour; when you change native SQL or a migration, run the affected endpoints against both databases.
+
+Migrations are kept per dialect in `services/api/src/main/resources/db/migration/postgresql` and `.../sqlite`; Flyway picks the folder that matches the active connection.
 
 Keep commits focused on one feature or fix and follow Conventional Commits, for example:
 

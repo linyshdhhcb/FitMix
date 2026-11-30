@@ -67,7 +67,7 @@
 | --- | --- |
 | Web | React、Vite |
 | 后端 API | Java 21、Spring Boot、Spring Security |
-| 数据库与 ORM | PostgreSQL、MyBatis-Plus、Flyway |
+| 数据库与 ORM | PostgreSQL 或 SQLite、MyBatis-Plus、Flyway |
 | 图片生成 | 统一 Provider 接口与路由；当前接入 OpenAI，默认模型 `gpt-image-2` |
 | 文件存储 | 本地存储；支持 S3 兼容配置 |
 
@@ -78,7 +78,7 @@
 ```mermaid
 flowchart LR
   WEB[React Web] --> API[Spring Boot API]
-  API --> DB[(PostgreSQL)]
+  API --> DB[(PostgreSQL / SQLite)]
   API --> STORE[本地 / S3 兼容存储]
   API --> ROUTER[ProviderRouter]
   ROUTER --> MODEL[OpenAI · gpt-image-2]
@@ -96,7 +96,7 @@ flowchart LR
 - JDK 21+
 - Maven 3.9+
 - Node.js 22+
-- PostgreSQL 16
+- PostgreSQL 16，或 SQLite 3（无需服务端）
 
 ### 1. 获取代码并配置环境
 
@@ -116,7 +116,7 @@ Copy-Item .env.example .env
 
 ### 2. 启动后端
 
-先创建 `.env` 中配置的 PostgreSQL 数据库，然后运行：
+SQLite 是默认数据库，无需安装数据库服务。首次启动会创建 `services/api/fitmix.db` 并应用 SQLite 迁移。URL 中保留 `foreign_keys=on`，以启用外键约束：
 
 ```bash
 cd services/api
@@ -124,6 +124,14 @@ mvn spring-boot:run
 ```
 
 API 默认地址为 `http://localhost:8856`，Flyway 会在启动时应用数据库迁移。
+
+如需使用 PostgreSQL，在 `.env` 中设置以下配置，并提前创建数据库：
+
+```bash
+DATABASE_URL=jdbc:postgresql://localhost:5432/fitmix
+DATABASE_USERNAME=fitmix
+DATABASE_PASSWORD=your-password
+```
 
 ### 3. 启动 Web
 
@@ -183,6 +191,10 @@ FitMix/
 cd services/api
 mvn test
 ```
+
+集成测试运行在 SQLite 内存库上，不需要本地数据库服务。它不覆盖 PostgreSQL 的专有行为；改动原生 SQL 或迁移时，请在两种数据库上各跑一遍受影响的接口。
+
+数据库迁移按方言分开存放：`services/api/src/main/resources/db/migration/postgresql` 与 `.../sqlite`，Flyway 会按当前连接自动选择。
 
 提交按功能点拆分，并使用 Conventional Commits，例如：
 
