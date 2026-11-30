@@ -21,7 +21,6 @@
     <appender name="CATEGORY_FILE" class="ch.qos.logback.classic.sift.SiftingAppender">
         <discriminator class="com.fitmix.common.logging.LogPathDiscriminator">
             <key>logPath</key>
-            <defaultValue>unknown/unknown/unknown</defaultValue>
         </discriminator>
         <maxAppenderCount>400</maxAppenderCount>
         <sift>
@@ -46,7 +45,6 @@
         <discriminator class="com.fitmix.common.logging.LogPathDiscriminator">
             <key>errorPath</key>
             <category>error</category>
-            <defaultValue>unknown/unknown/unknown</defaultValue>
         </discriminator>
         <maxAppenderCount>60</maxAppenderCount>
         <sift>
