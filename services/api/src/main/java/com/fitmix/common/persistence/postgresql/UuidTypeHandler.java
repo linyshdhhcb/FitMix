@@ -1,4 +1,8 @@
-package com.fitmix.common.persistence;
+package com.fitmix.common.persistence.postgresql;
+
+/**
+ * PostgreSQL has a native uuid type, so identifiers are bound as objects and returned as UUIDs.
+ */
 
 import org.apache.ibatis.type.BaseTypeHandler;
 import org.apache.ibatis.type.JdbcType;

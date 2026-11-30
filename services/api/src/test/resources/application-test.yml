@@ -1,9 +1,9 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:fitmix;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
-    username: sa
+    # 共享缓存的内存库：同一 JVM 内的连接看到同一个数据库，进程退出即消失，测试之间不需要清理。
+    url: jdbc:sqlite:file:fitmix-test?mode=memory&cache=shared&foreign_keys=on&busy_timeout=5000
+    username:
     password:
-    driver-class-name: org.h2.Driver
   flyway:
     enabled: true
   mail:

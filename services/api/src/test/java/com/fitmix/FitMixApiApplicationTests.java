@@ -14,8 +14,12 @@ import com.fitmix.generation.domain.OutfitWork;
 import com.fitmix.storage.application.ObjectStoragePort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusProperties;
+import com.fitmix.common.persistence.PersistenceTypeHandlerConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.StatementCallback;
 import org.springframework.test.context.ActiveProfiles;
 import com.fitmix.user.application.UserAccountStore;
 import com.fitmix.auth.application.RefreshTokenService;
@@ -41,6 +45,9 @@ class FitMixApiApplicationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private MybatisPlusProperties mybatisPlusProperties;
 
     @Autowired
     private UserAccountStore userAccountStore;
@@ -155,36 +162,44 @@ class FitMixApiApplicationTests {
 
     @Test
     void contextLoads() {
-        Integer tableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'email_login_challenge'",
-                Integer.class
-        );
-        assertThat(tableCount).isEqualTo(1);
-        Integer userTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'app_user'",
-                Integer.class
-        );
-        assertThat(userTableCount).isEqualTo(1);
-        Integer sessionTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'auth_session'",
-                Integer.class
-        );
-        assertThat(sessionTableCount).isEqualTo(1);
-        Integer wardrobeTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'wardrobe_item'",
-                Integer.class
-        );
-        assertThat(wardrobeTableCount).isEqualTo(1);
-        Integer analysisTaskTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'analysis_task'",
-                Integer.class
-        );
-        assertThat(analysisTaskTableCount).isEqualTo(1);
-        Integer analysisResultTableCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA AND table_name = 'analysis_result'",
-                Integer.class
-        );
-        assertThat(analysisResultTableCount).isEqualTo(1);
+        // 逐表查询 COUNT(*)，在 PostgreSQL 和 SQLite 上都能执行，表不存在时会直接失败。
+        assertThat(countRows("email_login_challenge")).isNotNull();
+        assertThat(countRows("app_user")).isNotNull();
+        assertThat(countRows("auth_session")).isNotNull();
+        assertThat(countRows("wardrobe_item")).isNotNull();
+        assertThat(countRows("analysis_task")).isNotNull();
+        assertThat(countRows("analysis_result")).isNotNull();
+        assertThat(countRows("analysis_library_item")).isNotNull();
+        assertThat(countRows("outfit_work")).isNotNull();
+        assertThat(countRows("outfit_work_reference")).isNotNull();
+        assertThat(countRows("outfit_generation_run")).isNotNull();
+    }
+
+    @Test
+    void testDatabaseUsesSqliteHandlersAndEnforcesForeignKeys() {
+        assertThat(mybatisPlusProperties.getTypeHandlersPackage())
+                .isEqualTo(PersistenceTypeHandlerConfiguration.SQLITE_HANDLERS_PACKAGE);
+        assertThat(foreignKeysEnabled()).isEqualTo(1);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO analysis_result"
+                        + " (id, task_id, result_type, status, attempt_count, created_at, updated_at)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID().toString(), UUID.randomUUID().toString(), "POSE", "PENDING", 0,
+                "2026-01-01T00:00:00.000000Z", "2026-01-01T00:00:00.000000Z"))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    private Integer foreignKeysEnabled() {
+        return jdbcTemplate.execute((StatementCallback<Integer>) statement -> {
+            try (var resultSet = statement.executeQuery("PRAGMA foreign_keys")) {
+                return resultSet.next() ? resultSet.getInt(1) : null;
+            }
+        });
+    }
+
+    private Long countRows(String table) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
     }
 
     @Test
